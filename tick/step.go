@@ -11,9 +11,6 @@ import (
 	"git.bnei.dev/MohammadBnei/tinker/graph"
 )
 
-// Routes names the routing rules a place may route by; "" is first-fit. Check refuses any other name.
-var Routes = []string{"first-fit", "least-loaded"}
-
 // option is an out-flow a parked item may take now, and the room its target has left in this Route.
 type option struct {
 	link *LinkInfo
@@ -32,33 +29,6 @@ func pick(route string, open []option) option {
 		}
 	}
 	return best
-}
-
-// jsSpace is ECMAScript's WhiteSpace and LineTerminator set, which JS \s matches (Go's \s is narrower).
-func jsSpace(r rune) bool {
-	switch {
-	case r >= 0x09 && r <= 0x0d, r == ' ', r == 0xa0, r == 0x1680, r >= 0x2000 && r <= 0x200a,
-		r == 0x2028, r == 0x2029, r == 0x202f, r == 0x205f, r == 0x3000, r == 0xfeff:
-		return true
-	}
-	return false
-}
-
-// isSubject is /^[^@\s]+$/.
-func isSubject(s string) bool {
-	return s != "" && !strings.ContainsFunc(s, func(r rune) bool { return r == '@' || jsSpace(r) })
-}
-
-// parseKey is /^([^@\s]+)(?:@([1-9]\d*))?$/: the subject, the version text ("" when absent).
-func parseKey(s string) (subject, version string, ok bool) {
-	subject = s
-	if i := strings.IndexByte(s, '@'); i >= 0 {
-		subject, version = s[:i], s[i+1:]
-		if version == "" || version[0] == '0' || strings.ContainsFunc(version, func(r rune) bool { return r < '0' || r > '9' }) {
-			return "", "", false
-		}
-	}
-	return subject, version, isSubject(subject)
 }
 
 func deref(s *string) string {
@@ -172,7 +142,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 			continue
 		}
 		if target.Kind == KindSource { // a wish-fed source (R10): the press names a subject, or takes the next free number
-			if wish.Key != nil && !isSubject(*wish.Key) {
+			if wish.Key != nil && !SubjectOK(*wish.Key) {
 				refuse("a press on a source names a subject")
 				continue
 			}
@@ -198,10 +168,11 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 			refuse("a press on " + target.Label + " names an item")
 			continue
 		}
-		var subject, vtext string
+		var subject string
+		var version int
 		if wish.Key != nil {
 			var ok bool
-			if subject, vtext, ok = parseKey(*wish.Key); !ok {
+			if subject, version, ok = ParseKey(*wish.Key); !ok {
 				refuse("a key is a subject, or subject@version")
 				continue
 			}
@@ -228,11 +199,9 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 		} else {
 			// The subject's latest version is its item's version: items are never deleted.
 			ix := slices.IndexFunc(m.Items, func(i Item) bool { return i.Subject == subject })
-			v := math.MaxInt // a version that overflows Atoi is "no item", as JS's float is
-			if ix >= 0 && vtext == "" {
+			v := version // ParseKey: 0 is no version, MaxInt one too big for an int
+			if ix >= 0 && v == 0 {
 				v = m.Items[ix].Version
-			} else if n, err := strconv.Atoi(vtext); err == nil {
-				v = n
 			}
 			if ix < 0 || v > m.Items[ix].Version {
 				refuse("no item #" + *wish.Key)

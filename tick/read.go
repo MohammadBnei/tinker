@@ -46,22 +46,19 @@ type World struct {
 
 // ordOf reads the ord attr as an integer; Check (not here) refuses what does not parse.
 func ordOf(m map[string]string) int {
-	n, _ := strconv.Atoi(m[AttrOrd])
+	n, _ := intAttr(m[AttrOrd])
 	return n
 }
 
 func num(m map[string]string, k string) (int, bool) {
 	v, ok := m[k]
-	n, _ := strconv.Atoi(v)
+	n, _ := intAttr(v)
 	return n, ok
 }
 
 // Index reads g into a World: nodes and edges ordered by their ord attr (ties keep graph's order).
 func Index(g *graph.Graph) *World {
-	ns := slices.Clone(g.Nodes())
-	slices.SortStableFunc(ns, func(a, b graph.Node) int { return cmp.Compare(ordOf(a.Attrs), ordOf(b.Attrs)) })
-	es := slices.Clone(g.Edges())
-	slices.SortStableFunc(es, func(a, b graph.Edge) int { return cmp.Compare(ordOf(a.Attrs), ordOf(b.Attrs)) })
+	ns, es := inOrder(g)
 	w := &World{at: make(map[string]int, len(ns))}
 	for i, n := range ns {
 		x := NodeInfo{ID: n.ID, Kind: n.Kind, Label: n.Attrs[AttrLabel], Outcome: n.Attrs[AttrOutcome],
@@ -78,14 +75,7 @@ func Index(g *graph.Graph) *World {
 	for _, e := range es {
 		l := LinkInfo{Kind: e.Kind, A: e.A, B: e.B, From: e.Attrs[AttrFrom], Authority: e.Attrs[AttrAuthority],
 			Bump: e.Attrs[AttrBump] == "true", Not: e.Attrs[AttrNot] == "true"}
-		sep := ">"
-		switch e.Kind {
-		case EdgeCause:
-			sep = "~"
-		case EdgeWish:
-			sep = "!"
-		}
-		l.ID = e.A + sep + e.B
+		l.ID = LinkID(e)
 		if s := e.Attrs[AttrWhen]; s != "" {
 			l.When = strings.Split(s, ",")
 		}
@@ -116,10 +106,6 @@ func isWhen(kind string) bool {
 // Told says whether a kind keeps its claims in the Marking: every When and every state.
 func Told(kind string) bool { return isWhen(kind) || kind == KindState }
 
-func holdsItems(kind string) bool {
-	return kind == KindThing || kind == KindSource || kind == KindQueue
-}
-
 // ScopeOf infers each node's scope (R3): places, sources, queues and gated buttons are item; a clock, an
 // ungated button and a state with no inputs are world; any other node is item when one of its cause inputs is.
 func (w *World) ScopeOf() map[string]string {
@@ -130,10 +116,10 @@ func (w *World) ScopeOf() map[string]string {
 			gated[l.B] = true
 		}
 	}
-	fixed := func(k string) bool { return holdsItems(k) || k == KindButton || k == KindSource || k == KindClock }
+	fixed := func(k string) bool { return holds(k) || k == KindButton || k == KindSource || k == KindClock }
 	for _, n := range w.Nodes {
 		scope[n.ID] = ScopeWorld
-		if holdsItems(n.Kind) || (n.Kind == KindButton && gated[n.ID]) {
+		if holds(n.Kind) || (n.Kind == KindButton && gated[n.ID]) {
 			scope[n.ID] = ScopeItem
 		}
 	}

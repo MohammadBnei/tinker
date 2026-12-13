@@ -3,6 +3,7 @@ package tick
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"git.bnei.dev/MohammadBnei/tinker/graph"
 )
@@ -95,7 +96,7 @@ func checkMarking(g *graph.Graph, m Marking) error {
 		}
 	}
 	for i, s := range m.Fell {
-		j := indexByte(s, '|')
+		j := strings.IndexByte(s, '|')
 		if n, ok := g.Node(s[:max(j, 0)]); j < 0 || !ok || holds(n.Kind) {
 			f(CodeFell, "fell["+strconv.Itoa(i)+"]", "must be node|key of a When or a state Thing")
 		}
@@ -106,13 +107,4 @@ func checkMarking(g *graph.Graph, m Marking) error {
 		}
 	}
 	return joinFaults(fs)
-}
-
-func indexByte(s string, c byte) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == c {
-			return i
-		}
-	}
-	return -1
 }

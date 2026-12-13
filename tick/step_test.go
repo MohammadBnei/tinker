@@ -12,14 +12,14 @@ import (
 
 // N and E build a node and an edge from key-value attr pairs; build gives each its ord (its index) and a label.
 func N(kind, id string, kv ...string) graph.Node {
-	return graph.Node{ID: id, Kind: kind, Attrs: attrs(kv)}
+	return graph.Node{ID: id, Kind: kind, Attrs: pairs(kv)}
 }
 
 func E(kind, a, b string, kv ...string) graph.Edge {
-	return graph.Edge{Kind: kind, A: a, B: b, Attrs: attrs(kv)}
+	return graph.Edge{Kind: kind, A: a, B: b, Attrs: pairs(kv)}
 }
 
-func attrs(kv []string) map[string]string {
+func pairs(kv []string) map[string]string {
 	m := map[string]string{}
 	for i := 0; i < len(kv); i += 2 {
 		m[kv[i]] = kv[i+1]

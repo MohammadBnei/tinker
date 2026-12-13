@@ -24,9 +24,8 @@ func Form(kind string) (form, behaviour string) { f := forms[kind]; return f[0],
 func inOrder(g *graph.Graph) ([]graph.Node, []graph.Edge) {
 	ns := slices.Clone(g.Nodes())
 	es := slices.Clone(g.Edges())
-	ord := func(a map[string]string) int { v, _ := strconv.Atoi(a[AttrOrd]); return v }
-	sort.SliceStable(ns, func(i, j int) bool { return ord(ns[i].Attrs) < ord(ns[j].Attrs) })
-	sort.SliceStable(es, func(i, j int) bool { return ord(es[i].Attrs) < ord(es[j].Attrs) })
+	sort.SliceStable(ns, func(i, j int) bool { return ordOf(ns[i].Attrs) < ordOf(ns[j].Attrs) })
+	sort.SliceStable(es, func(i, j int) bool { return ordOf(es[i].Attrs) < ordOf(es[j].Attrs) })
 	return ns, es
 }
 

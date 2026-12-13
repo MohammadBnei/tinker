@@ -3,6 +3,7 @@ package tick
 import (
 	"errors"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -162,36 +163,11 @@ func joinFaults(fs []*graph.Fault) error {
 	return errors.Join(errs...)
 }
 
-// scopes infers world.ts scopeOf: true is item scope. Places, sources, queues and gated buttons are item; a clock, an
-// ungated button and a state with no inputs are world; any other node is item when one of its cause inputs is.
+// scopes is ScopeOf as a set: true is item scope.
 func scopes(g *graph.Graph) map[string]bool {
-	gated := map[string]bool{}
-	causeIn := map[string][]string{}
-	for _, e := range g.Edges() {
-		if _, ok := e.Attrs[AttrAuthority]; ok && e.Kind == EdgeWish {
-			gated[e.B] = true
-		}
-		if e.Kind == EdgeCause {
-			causeIn[e.B] = append(causeIn[e.B], e.A)
-		}
-	}
 	item := map[string]bool{}
-	for _, n := range g.Nodes() {
-		item[n.ID] = holds(n.Kind) || n.Kind == KindButton && gated[n.ID]
-	}
-	for changed := true; changed; {
-		changed = false
-		for _, n := range g.Nodes() {
-			if item[n.ID] || n.Kind == KindButton || n.Kind == KindClock {
-				continue
-			}
-			for _, a := range causeIn[n.ID] {
-				if item[a] {
-					item[n.ID], changed = true, true
-					break
-				}
-			}
-		}
+	for id, s := range Index(g).ScopeOf() {
+		item[id] = s == ScopeItem
 	}
 	return item
 }
@@ -297,7 +273,7 @@ func Check(g *graph.Graph) error {
 				f(CodeOutcome, n.ID, "an outcome Thing takes no capacity or delay")
 			}
 		}
-		if r, ok := a[AttrRoute]; ok && !contains(Routes, r) {
+		if r, ok := a[AttrRoute]; ok && !slices.Contains(Routes, r) {
 			f(CodeRoute, n.ID, "route must be first-fit or least-loaded")
 		}
 		if s, ok := a[AttrStart]; ok && (s != "on" || item[n.ID]) {
@@ -377,15 +353,6 @@ func Check(g *graph.Graph) error {
 }
 
 func has(m map[string]string, k string) bool { _, ok := m[k]; return ok }
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
 
 func checkOrd(a map[string]string, at string, seen map[int]bool, f func(code, at, say string)) {
 	v, ok := intAttr(a[AttrOrd])
