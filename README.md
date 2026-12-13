@@ -50,7 +50,7 @@ full cluster and its services. Each step's solution is a recorded story under `s
 
 ## Glossary (the Go core)
 
-The Go core (`graph/`, module `git.bnei.dev/MohammadBnei/tinker`) uses these words, one meaning each (mountain
+The Go core (`graph/`, `tick/`, `tick/present/`, `corpus/`, module `git.bnei.dev/MohammadBnei/tinker`) uses these words, one meaning each (mountain
 `plan/34`):
 
 | Word                          | Meaning                                                                  |
@@ -68,7 +68,10 @@ The Go core (`graph/`, module `git.bnei.dev/MohammadBnei/tinker`) uses these wor
 | Hops                          | distance from the focus                                                  |
 | Marking                       | the tick's moving state (items, claims, memory, tick)                    |
 | Item, Claim, Wish, Event      | a token, a latched fact, a press, one log entry of a tick step (`tick/`) |
-| Flags                         | today's MARKS (unknown, stale, switch)                                   |
+| Flags                         | badge names beside a node (unknown, stale, switch), handed in by a host  |
+| View                          | what `present.Present` returns for one tick: nodes, items, buttons       |
+| Why chain, why card           | the answer to "why is this here", read from the event log                |
+| Corpus                        | the sign language of `corpus/`; `Validate` owns its rules                |
 
 ## Credits and license
 
