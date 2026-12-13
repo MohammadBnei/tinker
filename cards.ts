@@ -75,13 +75,13 @@ function overlaps(a: Rect, b: Rect): boolean {
 }
 
 /**
- * Picks the cards to show: behind-camera and off-screen items are dropped, the rest are sorted by
+ * Picks the cards to show: behind-camera and off-screen items are dropped (the selected card never is: placeClear clamps it), the rest are sorted by
  * priority then depth, and accepted greedily while they do not overlap an already accepted card,
  * up to `cap`. The result keeps that order.
  */
 export function placeCards(items: CardItem[], viewport: Viewport, cap: number): PlacedCard[] {
   const sorted = items
-    .filter((it) => it.depth > 0 && !offScreen(it, viewport))
+    .filter((it) => it.depth > 0 && (it.priority === CARD_PRIORITY.selected || !offScreen(it, viewport)))
     .sort((a, b) => a.priority - b.priority || a.depth - b.depth);
 
   const placed: PlacedCard[] = [];
@@ -137,7 +137,7 @@ export function placeClear(
   const spots = tries.map(([l, t], i) => {
     const left = Math.min(Math.max(l, M), Math.max(M, vp.w - size.w - M));
     const top = Math.min(Math.max(t, M), Math.max(M, vp.h - size.h - M));
-    return { left, top, hung: i === 0 && top === t };
+    return { left, top, hung: i === 0 && top === t && left === l };
   });
   // ponytail: three passes (all clear, anchor and panels clear, panels clear), then the first spot clamped.
   for (const no of [[...avoid, ...keep, ...soft], [...avoid, ...keep], avoid]) {

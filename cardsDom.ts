@@ -89,7 +89,7 @@ function stackAll(items: Candidate[], viewport: { w: number; h: number }): Place
     let y = it.y;
     const hit = () => placed.find((o) => Math.abs(o.x - it.x) < (o.w + it.w) / 2 && y - it.h < o.y && o.y - o.h < y);
     for (let other = hit(); other && y > it.h; other = hit()) y = other.y - other.h - 2;
-    if (it.x < 0 || it.x > viewport.w || y < 0) continue;
+    if (it.priority !== CARD_PRIORITY.selected && (it.x < 0 || it.x > viewport.w || y < 0)) continue;
     placed.push({ id: it.id, x: it.x, y, w: it.w, h: it.h, depth: it.depth, priority: it.priority });
   }
   return placed;
@@ -122,6 +122,7 @@ export function createCardsDom(
     dot.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
     label.className = 'card-label';
+    label.id = `card-label-${i}`;
     const chip = document.createElement('span');
     chip.className = 'chip';
     const why = document.createElement('ol');
@@ -218,7 +219,10 @@ export function createCardsDom(
     if (labelMode !== 'off') {
       for (const thing of model.things) {
         if (labelMode === 'selected' && thing.id !== selected && thing.id !== hovered) continue;
-        const at = input.screenOf(thing.id);
+        // The selected card is never dropped: behind the camera it stands at the middle, placeClear clamps it on screen.
+        const at =
+          input.screenOf(thing.id) ??
+          (thing.id === selected ? { x: window.innerWidth / 2, y: window.innerHeight / 2, depth: 1 } : null);
         if (!at) continue;
         // A framed world is far away: every card still shows its label.
         const tier = tierOf(at.depth) === 'full' ? 'full' : 'label';
@@ -285,7 +289,16 @@ export function createCardsDom(
       if (node.key === cand.key) continue;
       node.key = cand.key;
       node.label.textContent = cand.label;
-      node.el.setAttribute('aria-label', cand.status ? `${cand.label}, ${cand.status}` : cand.label);
+      // A hung selected card carries buttons and why lines: a group named by its title, so they are read (a button's name hides them).
+      if (cand.selected && input.tools) {
+        node.el.setAttribute('role', 'group');
+        node.el.setAttribute('aria-labelledby', node.label.id);
+        node.el.removeAttribute('aria-label');
+      } else {
+        node.el.setAttribute('role', 'button');
+        node.el.removeAttribute('aria-labelledby');
+        node.el.setAttribute('aria-label', cand.status ? `${cand.label}, ${cand.status}` : cand.label);
+      }
       node.dot.hidden = cand.status === null;
       if (cand.status) {
         node.dot.textContent = STATUS_GLYPH[cand.status];
@@ -331,6 +344,7 @@ export function createCardsDom(
         card.priority === CARD_PRIORITY.selected ? input.keep : undefined,
         card.priority === CARD_PRIORITY.selected ? input.soft : undefined,
       );
+      // ponytail: the selected card keeps clear of its anchor, so it is mostly moved and its pointer is mostly hidden: accepted, a pointer to a spot it avoids would mislead.
       node.el.classList.toggle('moved', !at.hung);
       node.el.style.transform = `translate3d(${at.left}px, ${at.top}px, 0)`;
       node.el.style.opacity = '1';

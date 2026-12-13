@@ -25,6 +25,15 @@ describe('placeCards', () => {
     expect(placed.map((c) => c.id)).toEqual(['selected']);
   });
 
+  test('the selected card is kept off screen too (placeClear clamps it)', () => {
+    const placed = placeCards(
+      [item({ id: 'sel', x: -500, y: -500, priority: CARD_PRIORITY.selected }), item({ id: 'out', x: -500, y: -500 })],
+      VIEW,
+      28,
+    );
+    expect(placed.map((c) => c.id)).toEqual(['sel']);
+  });
+
   test('the cap is respected', () => {
     const items = Array.from({ length: 10 }, (_, i) => item({ id: `c${i}`, x: 100 + i * 130, depth: i + 1 }));
     const placed = placeCards(items, VIEW, 3);
@@ -106,6 +115,10 @@ describe('placeClear', () => {
         hemmed.left >= anchor.right ||
         hemmed.top >= anchor.bottom,
     ).toBe(true);
+  });
+  test('is not hung when the anchor is near an edge (the card is clamped)', () => {
+    expect(placeClear({ x: 500, y: 20 }, size, vp, []).hung).toBe(false);
+    expect(placeClear({ x: 10, y: 400 }, size, vp, []).hung).toBe(false);
   });
   test('moves beside the anchor off a panel, and stays on screen', () => {
     const p = placeClear({ x: 500, y: 70 }, size, vp, [bar]);
