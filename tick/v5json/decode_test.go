@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -169,7 +170,7 @@ func TestRefusalTable(t *testing.T) {
 			delete(n, "label")
 		}},
 		{"a wrong-case link field", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["ID"] = "x" }},
-		{"a string for a number", "cluster", CodeDecode, func(w rec) { w["tick"] = "0" }},
+		{"a string for a number", "cluster", CodeDecode, func(w rec) { list(w["items"])[0].(rec)["arrive"] = "2" }},
 		{"a string for a param", "cluster", CodeDecode, func(w rec) { params(find(w, "nodes", "evict-n1"))["delay"] = "1" }},
 		{"a number for a string", "cluster", CodeDecode, func(w rec) { find(w, "nodes", "pending")["label"] = 1 }},
 		{"an object for an array", "cluster", CodeDecode, func(w rec) { w["items"] = rec{} }},
@@ -183,6 +184,43 @@ func TestRefusalTable(t *testing.T) {
 		err := loadEdited(t, c.preset, c.edit)
 		if !codes(err)[c.code] {
 			t.Errorf("%s: want fault %q, got %v", c.what, c.code, err)
+		}
+	}
+}
+
+// Decode faults sit at the field that is wrong, once.
+func TestDecodeFaultPlaces(t *testing.T) {
+	n := -1
+	cases := []struct {
+		what, at string
+		edit     func(w rec)
+	}{
+		{"a node that is not an object", "", func(w rec) { n = len(list(w["nodes"])); w["nodes"] = append(list(w["nodes"]), "x") }},
+		{"a string for v", "v", func(w rec) { w["v"] = "5" }},
+		{"a string for fell", "fell", func(w rec) { w["fell"] = "x" }},
+		{"a string for tick", "tick", func(w rec) { w["tick"] = "0" }},
+		{"a bad link id", "links[0].id", func(w rec) { list(w["links"])[0].(rec)["id"] = "free" }},
+	}
+	for _, c := range cases {
+		var at []string
+		err := loadEdited(t, "cluster", c.edit)
+		var walk func(error)
+		walk = func(e error) {
+			if j, ok := e.(interface{ Unwrap() []error }); ok {
+				for _, x := range j.Unwrap() {
+					walk(x)
+				}
+			} else if f := (*graph.Fault)(nil); errors.As(e, &f) {
+				at = append(at, f.At)
+			}
+		}
+		walk(err)
+		want := c.at
+		if want == "" {
+			want = "nodes[" + strconv.Itoa(n) + "]"
+		}
+		if len(at) != 1 || at[0] != want {
+			t.Errorf("%s: want one fault at %q, got %v", c.what, want, at)
 		}
 	}
 }
