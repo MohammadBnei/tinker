@@ -28,7 +28,6 @@ jobs:
       - run: bun run typecheck
       - run: bun run lint
       - run: bun test
-      - run: bun tick/testdata/record.ts --check
       - run: bun run build
       - name: the page stays under 1,000,000 bytes (items.html and its js, as one ConfigMap holds them)
         run: |

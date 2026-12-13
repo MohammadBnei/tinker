@@ -33,7 +33,7 @@ func list(b []byte, n int, write func(b []byte, i int) []byte) []byte {
 	return append(b, ']')
 }
 
-// AppendView writes v as canonical JSON (tick/testdata/VIEW.md): no spaces, keys sorted, a field left out where
+// AppendView writes v as canonical JSON (this file): no spaces, keys sorted, a field left out where
 // the TS leaves it out, integers only.
 func AppendView(b []byte, v View) []byte {
 	b = append(b, '{')

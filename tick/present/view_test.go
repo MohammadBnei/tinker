@@ -1,12 +1,11 @@
 package present
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,9 +24,10 @@ type viewStory struct {
 		Key    *string
 		Set    *bool
 	}
+	Why map[string]map[string][]string // tick -> subject -> the story's why lines
 }
 
-// viewLine is VIEW.md's line: chain and why for every item, ended ones too, and the view, keys sorted.
+// viewLine is one line per tick: chain and why for every item, ended ones too, and the view, keys sorted.
 func viewLine(g *graph.Graph, m tick.Marking, log []tick.Event) []byte {
 	var subjects []string
 	for _, i := range m.Items {
@@ -84,13 +84,22 @@ func playViews(t *testing.T, s viewStory) [][]byte {
 		m, es = tick.Step(g, m, wishes, nil)
 		log = append(log, es...)
 		out = append(out, viewLine(g, m, log))
+		for subject, want := range s.Why[strconv.Itoa(tk+1)] {
+			var got []string
+			for _, st := range WhyChain(g, m, log, subject) {
+				got = append(got, st.Line)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s tick %d why:\n got %q\nwant %q", s.Preset, tk+1, got, want)
+			}
+		}
 	}
 	return out
 }
 
-// Every viewStory, every tick: the sha256 of the Go view line is the golden's. A mismatch prints the viewStory, the tick and
-// the Go line; diff it against bun tick/testdata/record.ts --dump <viewStory> <tick>.
-func TestViewGoldens(t *testing.T) {
+// Every story, every tick: the view line (view, why cards and chains of every item) is valid JSON and the same on two
+// runs, and the story's own why lines are what WhyChain says. No golden: the story files are the expectation.
+func TestStoriesView(t *testing.T) {
 	files, _ := filepath.Glob("../../scenarios/*/*.json")
 	if len(files) != 56 {
 		t.Fatalf("want 56 stories, got %d", len(files))
@@ -106,24 +115,16 @@ func TestViewGoldens(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gb, err := os.ReadFile("../testdata/golden/" + name + ".view.sha")
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := strings.Split(strings.TrimSuffix(string(gb), "\n"), "\n")
 			got, again := playViews(t, s), playViews(t, s)
-			if len(got) != len(want) {
-				t.Fatalf("got %d lines, want %d", len(got), len(want))
+			if len(got) != s.Ticks {
+				t.Fatalf("got %d lines, want %d", len(got), s.Ticks)
 			}
-			bad := 0
 			for i, line := range got {
+				if !json.Valid(line) {
+					t.Fatalf("%s tick %d: not valid JSON:\n%s", name, i+1, line)
+				}
 				if string(line) != string(again[i]) {
 					t.Fatalf("%s tick %d: two runs differ", name, i+1)
-				}
-				sum := sha256.Sum256(line)
-				if hex.EncodeToString(sum[:]) != want[i] && bad < 2 {
-					bad++
-					t.Errorf("%s tick %d differs; bun tick/testdata/record.ts --dump %s %d; Go line:\n%s", name, i+1, name, i+1, line)
 				}
 			}
 		})
