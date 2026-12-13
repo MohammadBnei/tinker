@@ -1,0 +1,47 @@
+{
+  "row": "three presses at 0: the bench takes 2, the third waits at start for room until 7",
+  "preset": "ladder-6",
+  "ticks": 13,
+  "presses": [
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    },
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    },
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at start by owner",
+    "1 2@1 spawned at start by owner",
+    "1 3@1 spawned at start by owner",
+    "1 1@1 departs start>bench",
+    "1 2@1 departs start>bench",
+    "2 1@1 at bench",
+    "2 2@1 at bench",
+    "6 1@1 departs bench>end",
+    "6 2@1 departs bench>end",
+    "7 1@1 at end",
+    "7 1@1 ended win",
+    "7 2@1 at end",
+    "7 2@1 ended win",
+    "7 3@1 departs start>bench",
+    "8 3@1 at bench",
+    "12 3@1 departs bench>end",
+    "13 3@1 at end",
+    "13 3@1 ended win"
+  ],
+  "why": {
+    "3": {
+      "3": ["#3 waits at start since 1 for room in bench"]
+    }
+  }
+}

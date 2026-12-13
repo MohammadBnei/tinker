@@ -1,0 +1,48 @@
+{
+  "row": "node-1 down at 1: NotReady 50 s later, toleration 300 s after that; the pods spread to node-2 and node-3 (the most room left), prometheus-0 is stuck Terminating; node-1 back at 41: prometheus-0 goes home",
+  "preset": "cluster",
+  "ticks": 46,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 41,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 up-n1 off by owner",
+    "7 notready-n1 on by up-n1@2",
+    "37 evict-n1 on by notready-n1@7",
+    "38 game@1 departs node:node-1>pending",
+    "38 grafana@1 departs node:node-1>pending",
+    "38 prometheus-0@1 departs node:node-1>term-n1",
+    "39 game@1 at pending",
+    "39 grafana@1 at pending",
+    "39 prometheus-0@1 at term-n1",
+    "39 game@1 departs pending>node:node-2",
+    "39 grafana@1 departs pending>node:node-3",
+    "40 game@1 at node:node-2",
+    "40 grafana@1 at node:node-3",
+    "42 up-n1 on by owner",
+    "43 notready-n1 off by up-n1",
+    "44 evict-n1 off by notready-n1",
+    "44 prometheus-0@1 departs term-n1>node:node-1",
+    "45 prometheus-0@1 at node:node-1"
+  ],
+  "why": {
+    "41": {
+      "prometheus-0": [
+        "#prometheus-0 waits at term-n1 since 39 for not notready-n1",
+        "notready-n1 on at 7 by up-n1@2",
+        "up-n1 off at 2 by owner"
+      ]
+    }
+  }
+}

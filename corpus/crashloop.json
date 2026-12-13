@@ -1,0 +1,103 @@
+{
+  "name": "crashloop",
+  "title": "A container in CrashLoopBackOff",
+  "claims": [
+    {
+      "id": "z-pod",
+      "container": "Zone",
+      "label": "pod api-7f9c",
+      "members": ["b-loop", "waiting", "restarts"],
+      "say": "Everything here lives in one pod."
+    },
+    {
+      "id": "b-loop",
+      "container": "Block",
+      "label": "crash loop",
+      "members": ["exit", "b-backoff"],
+      "ports": ["exit", "restart"],
+      "loop": true,
+      "period": "10 s to 300 s",
+      "say": "The crash loop turns once per restart, slower each time."
+    },
+    {
+      "id": "exit",
+      "form": "When",
+      "rule": "relay",
+      "label": "container exits",
+      "aspects": ["event"],
+      "say": "The container runs and exits with code 1; the exit is an event."
+    },
+    {
+      "id": "b-backoff",
+      "container": "Block",
+      "label": "backoff ladder",
+      "members": ["b-wait", "restart"],
+      "ports": ["b-wait", "restart"],
+      "say": "The backoff ladder is a block: a wait, then a restart."
+    },
+    {
+      "id": "b-wait",
+      "form": "When",
+      "rule": "wait",
+      "label": "backoff",
+      "duration": "10 s, doubling to 300 s",
+      "say": "Each exit waits longer before the restart: 10 s, 20 s, 40 s, up to 300 s."
+    },
+    {
+      "id": "restart",
+      "form": "When",
+      "rule": "relay",
+      "label": "restart",
+      "say": "After the backoff, the kubelet restarts the container."
+    },
+    {
+      "id": "waiting",
+      "form": "Thing",
+      "label": "Waiting",
+      "aspects": ["state"],
+      "reason": "CrashLoopBackOff",
+      "status": "failed",
+      "evidence": "live",
+      "say": "The container is held in Waiting with the reason CrashLoopBackOff."
+    },
+    {
+      "id": "restarts",
+      "form": "Store",
+      "label": "restartCount",
+      "aspects": ["history"],
+      "evidence": "recorded",
+      "say": "restartCount is history: each exit adds one, and the log keeps when."
+    },
+    { "id": "l-exit-waiting", "link": "cause", "from": "exit", "to": "waiting", "say": "An exit sets Waiting." },
+    {
+      "id": "l-exit-restarts",
+      "link": "flow",
+      "from": "exit",
+      "to": "restarts",
+      "say": "Each exit is added to restartCount."
+    },
+    { "id": "l-exit-wait", "link": "cause", "from": "exit", "to": "b-wait", "say": "An exit starts the backoff." },
+    {
+      "id": "l-wait-restart",
+      "link": "cause",
+      "from": "b-wait",
+      "to": "restart",
+      "say": "The backoff ends in a restart."
+    },
+    {
+      "id": "l-restart-exit",
+      "link": "cause",
+      "from": "restart",
+      "to": "exit",
+      "say": "The restarted container runs until it exits again."
+    },
+    {
+      "id": "l-restart-clears",
+      "link": "cause",
+      "from": "restart",
+      "to": "waiting",
+      "clears": true,
+      "say": "A restart clears Waiting while the container runs."
+    }
+  ]
+}

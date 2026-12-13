@@ -1,0 +1,16 @@
+{
+  "row": "the Watchdog rule fires at 30: its alert waits out group_wait, then Alertmanager routes it to null",
+  "preset": "services",
+  "ticks": 36,
+  "presses": [],
+  "events": [
+    "30 wd-rule on",
+    "31 watchdog@1 spawned at src-watchdog by wd-rule",
+    "31 wd-rule off",
+    "31 watchdog@1 departs src-watchdog>app:alertmanager",
+    "32 watchdog@1 at app:alertmanager",
+    "35 watchdog@1 departs app:alertmanager>null",
+    "36 watchdog@1 at null",
+    "36 watchdog@1 ended win"
+  ]
+}

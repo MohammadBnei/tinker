@@ -1,0 +1,52 @@
+{
+  "row": "review at 4 (one PR)",
+  "preset": "deploy",
+  "ticks": 17,
+  "presses": [
+    {
+      "at": 0,
+      "target": "prOpen",
+      "actor": "author",
+      "key": "pr-7"
+    },
+    {
+      "at": 4,
+      "target": "review",
+      "actor": "you"
+    }
+  ],
+  "events": [
+    "1 pr-7@1 spawned at prOpen by author",
+    "3 argo on",
+    "4 argo off",
+    "5 checks(pr-7@1) on by prOpen@1",
+    "5 review(pr-7@1) on by you",
+    "6 green(pr-7@1) on by checks",
+    "6 review(pr-7@1) off",
+    "6 approved(pr-7@1) on by review",
+    "6 argo on",
+    "7 canMerge(pr-7@1) on by green, approved",
+    "7 argo off",
+    "8 pr-7@1 departs prOpen>main",
+    "9 pr-7@1 at main",
+    "9 checks(pr-7@1) off by prOpen",
+    "9 argo on",
+    "9 pr-7@1 departs main>image",
+    "10 pr-7@1 at image",
+    "10 argo off",
+    "12 argo on",
+    "12 pr-7@1 departs image>pinned",
+    "13 pr-7@1 at pinned",
+    "13 argo off",
+    "13 pr-7@1 departs pinned>live",
+    "14 pr-7@1 at live",
+    "15 argo on",
+    "16 argo off",
+    "16 pr-7@1 departs live>verified",
+    "17 pr-7@1 at verified",
+    "17 pr-7@1 ended win",
+    "17 green(pr-7@1) off by ended",
+    "17 approved(pr-7@1) off by ended",
+    "17 canMerge(pr-7@1) off by ended"
+  ]
+}

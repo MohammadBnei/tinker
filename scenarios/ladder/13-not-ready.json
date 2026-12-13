@@ -1,0 +1,26 @@
+{
+  "row": "machine-1 off at 1: not ready at 5, both pods wait in Pending",
+  "preset": "ladder-13",
+  "ticks": 8,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up1",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": [
+    "2 up1 off by owner",
+    "5 nr1 on by up1@2",
+    "6 db@1 departs m1>pending",
+    "6 web@1 departs m1>pending",
+    "7 db@1 at pending",
+    "7 web@1 at pending"
+  ],
+  "why": {
+    "8": {
+      "web": ["#web waits at pending since 7 for not nr1", "nr1 on at 5 by up1@2", "up1 off at 2 by owner"]
+    }
+  }
+}

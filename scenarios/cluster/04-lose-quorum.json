@@ -1,0 +1,56 @@
+{
+  "row": "node-1 and node-2 down at 1: quorum lost, the cluster freezes; node-2 back at 10: quorum back, node-1 NotReady 50 s later, evicted 300 s after",
+  "preset": "cluster",
+  "ticks": 50,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 1,
+      "target": "up-n2",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 10,
+      "target": "up-n2",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 up-n1 off by owner",
+    "2 up-n2 off by owner",
+    "3 quorum off by up-n1, up-n2",
+    "11 up-n2 on by owner",
+    "12 quorum on by up-n2",
+    "17 notready-n1 on by quorum@12",
+    "47 evict-n1 on by notready-n1@17",
+    "48 game@1 departs node:node-1>pending",
+    "48 grafana@1 departs node:node-1>pending",
+    "48 prometheus-0@1 departs node:node-1>term-n1",
+    "49 game@1 at pending",
+    "49 grafana@1 at pending",
+    "49 prometheus-0@1 at term-n1",
+    "49 game@1 departs pending>node:node-2",
+    "49 grafana@1 departs pending>node:node-3",
+    "50 game@1 at node:node-2",
+    "50 grafana@1 at node:node-3"
+  ],
+  "why": {
+    "10": {
+      "game": [
+        "#game waits at node:node-1 since 0 for evict-n1, quorum",
+        "evict-n1 never on: notready-n1 off",
+        "notready-n1 never on: quorum off",
+        "quorum off at 3 by up-n1, up-n2",
+        "up-n1 off at 2 by owner",
+        "up-n2 off at 2 by owner"
+      ]
+    }
+  }
+}

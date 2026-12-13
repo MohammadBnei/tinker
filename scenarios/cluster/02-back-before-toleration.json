@@ -1,0 +1,25 @@
+{
+  "row": "node-1 down at 1, back at 20 (before the toleration): NotReady clears, no pod moves",
+  "preset": "cluster",
+  "ticks": 45,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 20,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 up-n1 off by owner",
+    "7 notready-n1 on by up-n1@2",
+    "21 up-n1 on by owner",
+    "22 notready-n1 off by up-n1"
+  ]
+}

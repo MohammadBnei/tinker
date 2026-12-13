@@ -1,0 +1,375 @@
+// The DOM layer over the pure placement: a pool of card nodes keyed by thing id over the canvas.
+// Every frame only `transform` and `opacity` are written; text, class, `hidden` and `dataset.id`
+// change only when they must, and no layout is read per frame.
+//
+// A card hangs from its thing's top: `view.screenOf(id)` gives the bottom-centre anchor, and the
+// card is drawn above it with a small pointer triangle underneath.
+
+import { CARD_PRIORITY, type CardItem, type PlacedCard, placeCards, tierOf } from './cards';
+import { clampChange, type Shown } from './channels';
+import { queueBadge } from './marks';
+import type { Model, Thing } from './model';
+import type { Status } from './present';
+import { queueId } from './sim';
+import { type Mode, type SimInfo, statusOf } from './style';
+import { STATUS_GLYPH, STATUS_HUE } from './theme';
+
+export type LabelMode = 'all' | 'selected' | 'off';
+
+export interface CardInput {
+  /** The world to read: Build (or its live mirror) in Build, the seeded cloud in Explore. */
+  model: Model;
+  mode: Mode;
+  sim: SimInfo | null;
+  /** The screen point a thing's card hangs from, or null behind the camera. */
+  screenOf(id: string): { x: number; y: number; depth: number } | null;
+  labelMode: LabelMode;
+}
+
+export interface CardsDom {
+  update(input: CardInput): void;
+  dispose(): void;
+}
+
+/** The most card nodes ever created: reused, never recreated per frame. */
+export const CARD_POOL = 60;
+export const DESKTOP_CAP = 28;
+export const PHONE_CAP = 12;
+export const PHONE_WIDTH = 600;
+/** The most queue badges ever created: one per queued flow link. */
+export const BADGE_POOL = 16;
+/** The size a thing's card is placed with until its node has measured its own content. */
+const DEFAULT_W = 96;
+const DEFAULT_H = 24;
+
+interface CardNode {
+  el: HTMLDivElement;
+  dot: HTMLSpanElement;
+  label: HTMLSpanElement;
+  chip: HTMLSpanElement;
+  /** The thing this node serves, or null while it sits on the free list. */
+  id: string | null;
+  /** The content the node currently shows, so it is rewritten only when that changes. */
+  key: string;
+  /** The measured size, cached so placement never reads layout per frame. */
+  w: number;
+  h: number;
+}
+
+/** A thing that wants a card: the pure placement's item plus the content it would show. */
+interface Candidate extends CardItem {
+  key: string;
+  tier: 'full' | 'label';
+  label: string;
+  rule: string;
+  status: Status | null;
+  on: boolean;
+  selected: boolean;
+}
+
+function hex(colour: number): string {
+  return `#${colour.toString(16).padStart(6, '0')}`;
+}
+
+/** Every candidate on screen keeps its card; one that overlaps an earlier card slides up past it. */
+function stackAll(items: Candidate[], viewport: { w: number; h: number }): PlacedCard[] {
+  const placed: PlacedCard[] = [];
+  const sorted = items.filter((it) => it.depth > 0).sort((a, b) => a.priority - b.priority || a.depth - b.depth);
+  for (const it of sorted) {
+    let y = it.y;
+    const hit = () => placed.find((o) => Math.abs(o.x - it.x) < (o.w + it.w) / 2 && y - it.h < o.y && o.y - o.h < y);
+    for (let other = hit(); other && y > it.h; other = hit()) y = other.y - other.h - 2;
+    if (it.x < 0 || it.x > viewport.w || y < 0) continue;
+    placed.push({ id: it.id, x: it.x, y, w: it.w, h: it.h, depth: it.depth, priority: it.priority });
+  }
+  return placed;
+}
+
+export function createCardsDom(
+  container: HTMLElement,
+  onPick: (id: string) => void,
+  /** A press on a card: the build UI starts its drag from the card's thing. */
+  onDown?: (id: string, event: PointerEvent) => void,
+): CardsDom {
+  let downAt: { x: number; y: number } | null = null;
+  const pool: CardNode[] = [];
+  const free: CardNode[] = [];
+  const byId = new Map<string, CardNode>();
+
+  function pickFrom(el: HTMLDivElement): void {
+    const id = el.dataset.id;
+    if (id) onPick(id);
+  }
+
+  for (let i = 0; i < CARD_POOL; i++) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.hidden = true;
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'card-label';
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    el.append(dot, label, chip);
+    container.append(el);
+    // A press on a card must not start an orbit on the canvas behind it; it starts the thing's drag.
+    el.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      downAt = { x: event.clientX, y: event.clientY };
+      const id = el.dataset.id;
+      if (id) onDown?.(id, event);
+    });
+    // A drag that began on a card already moved or linked: its click must not also pick.
+    el.addEventListener('click', (event) => {
+      const far = downAt !== null && Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) >= 5;
+      downAt = null;
+      if (!far) pickFrom(el);
+    });
+    // The card is a button: Enter or Space acts exactly like a click.
+    el.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      pickFrom(el);
+    });
+    const node: CardNode = { el, dot, label, chip, id: null, key: '', w: 0, h: 0 };
+    pool.push(node);
+    free.push(node);
+  }
+
+  const linkEl = document.createElement('div');
+  linkEl.className = 'card link-card';
+  linkEl.hidden = true;
+  const linkLabel = document.createElement('span');
+  linkLabel.className = 'card-label';
+  linkEl.append(linkLabel);
+  container.append(linkEl);
+
+  // Queue count badges (Build): `len/capacity`, plus `+n` held at the source, at the link's middle.
+  const badges: HTMLDivElement[] = [];
+  for (let i = 0; i < BADGE_POOL; i++) {
+    const b = document.createElement('div');
+    b.className = 'badge';
+    b.hidden = true;
+    container.append(b);
+    badges.push(b);
+  }
+  const badgeShown = new Map<string, Shown<string>>();
+
+  let linkKey = '';
+  let linkW = 0;
+  let linkH = 0;
+
+  /** Takes a node for `id`: a free one, else the oldest node whose thing is not placed this frame. */
+  function acquire(id: string, placedIds: ReadonlySet<string>): CardNode | null {
+    let node = free.pop();
+    if (!node) {
+      for (const [otherId, other] of byId) {
+        if (placedIds.has(otherId)) continue;
+        byId.delete(otherId);
+        node = other;
+        break;
+      }
+    }
+    if (!node) return null;
+    node.id = id;
+    // The content (and the measured size) belong to another thing: rewrite and re-measure.
+    node.key = '';
+    node.el.dataset.id = id;
+    byId.set(id, node);
+    return node;
+  }
+
+  /** Returns a deleted thing's node to the free list. */
+  function release(node: CardNode): void {
+    node.id = null;
+    node.key = '';
+    node.el.hidden = true;
+    node.el.style.opacity = '0';
+    delete node.el.dataset.id;
+    free.push(node);
+  }
+
+  function contentOf(thing: Thing, tier: 'full' | 'label', mode: Mode): { label: string; rule: string; key: string } {
+    const label = thing.label || `${thing.rule} ${thing.id}`;
+    const text = mode === 'explore' ? `${label} · ${thing.kind}` : label;
+    return { label: text, rule: thing.rule, key: `${tier}|${mode}|${text}|${thing.rule}` };
+  }
+
+  function update(input: CardInput): void {
+    const { model, mode, sim, labelMode } = input;
+    const state = model.state;
+    const selected = state.selected;
+    const hovered = state.hovered;
+    const cap = window.innerWidth < PHONE_WIDTH ? PHONE_CAP : DESKTOP_CAP;
+
+    // Every thing in the world (up to THING_CAP) is a candidate; the sort and the cap, not the
+    // array order, decide who gets a node, so a selected thing past the pool size still wins.
+    const present = new Set<string>();
+    for (const thing of model.things) present.add(thing.id);
+
+    const candidates: Candidate[] = [];
+    if (labelMode !== 'off') {
+      for (const thing of model.things) {
+        if (labelMode === 'selected' && thing.id !== selected && thing.id !== hovered) continue;
+        const at = input.screenOf(thing.id);
+        if (!at) continue;
+        // A framed world is far away: every card still shows its label.
+        const tier = tierOf(at.depth) === 'full' ? 'full' : 'label';
+        const on = mode === 'build' && (sim?.on.has(thing.id) ?? false);
+        const isSelected = thing.id === selected;
+        const status = statusOf(thing, mode, sim);
+        const priority = isSelected
+          ? CARD_PRIORITY.selected
+          : thing.id === hovered
+            ? CARD_PRIORITY.hovered
+            : on
+              ? CARD_PRIORITY.on
+              : CARD_PRIORITY.rest;
+        const content = contentOf(thing, tier, mode);
+        const cached = byId.get(thing.id);
+        candidates.push({
+          id: thing.id,
+          x: at.x,
+          y: at.y,
+          depth: at.depth,
+          // The node's cached size while it has one; a default on a thing's first frame.
+          w: cached?.w || DEFAULT_W,
+          h: cached?.h || DEFAULT_H,
+          priority,
+          key: `${content.key}|${on}|${isSelected}|${status}`,
+          tier,
+          label: content.label,
+          rule: content.rule,
+          status,
+          on,
+          selected: isSelected,
+        });
+      }
+    }
+
+    const viewport = { w: window.innerWidth, h: window.innerHeight };
+    // All shows every card: overlaps are nudged up instead of dropped. Selected culls as before.
+    const placed = labelMode === 'all' ? stackAll(candidates, viewport) : placeCards(candidates, viewport, cap);
+    const placedIds = new Set(placed.map((c) => c.id));
+    const candidateById = new Map(candidates.map((c) => [c.id, c]));
+
+    // Release the nodes of things the world no longer has, so a new thing can take one.
+    for (const [id, node] of byId) {
+      if (present.has(id)) continue;
+      byId.delete(id);
+      release(node);
+    }
+
+    // Pass one: give every placed card its node and write the content only where it changed.
+    const shown = new Set<CardNode>();
+    const changed: CardNode[] = [];
+    for (const card of placed) {
+      const cand = candidateById.get(card.id);
+      if (!cand) continue;
+      let node = byId.get(card.id);
+      if (!node) {
+        node = acquire(card.id, placedIds);
+        if (!node) continue;
+      }
+      shown.add(node);
+      // A placed card may be shown; it is never shown just to be hidden again this frame.
+      if (node.el.hidden) node.el.hidden = false;
+      if (node.key === cand.key) continue;
+      node.key = cand.key;
+      node.label.textContent = cand.label;
+      node.el.setAttribute('aria-label', cand.status ? `${cand.label}, ${cand.status}` : cand.label);
+      node.dot.hidden = cand.status === null;
+      if (cand.status) {
+        node.dot.textContent = STATUS_GLYPH[cand.status];
+        node.dot.style.color = hex(STATUS_HUE[cand.status]);
+      }
+      node.chip.hidden = cand.tier !== 'full';
+      node.chip.textContent = cand.rule;
+      node.el.classList.toggle('on', cand.on);
+      node.el.classList.toggle('selected', cand.selected);
+      changed.push(node);
+    }
+    // One batch read for the nodes whose content changed, never a per-frame layout read.
+    for (const node of changed) {
+      node.w = node.el.offsetWidth || DEFAULT_W;
+      node.h = node.el.offsetHeight || DEFAULT_H;
+    }
+
+    // Pass two: per frame only transform and opacity, for the cards placement kept.
+    for (const card of placed) {
+      const node = byId.get(card.id);
+      if (!node || !shown.has(node)) continue;
+      node.el.style.transform = `translate3d(${card.x - node.w / 2}px, ${card.y - node.h}px, 0)`;
+      node.el.style.opacity = '1';
+    }
+    // A card that did not survive placement is hidden here, once, not shown and hidden in a frame.
+    for (const node of pool) {
+      if (shown.has(node) || node.el.hidden) continue;
+      node.el.hidden = true;
+      node.el.style.opacity = '0';
+    }
+
+    // The link chip: only for the selected link, at the midpoint of its two ends. Labels Off hides
+    // it too.
+    const link = labelMode !== 'off' && selected ? model.link(selected) : undefined;
+    const a = link ? input.screenOf(link.a) : null;
+    const b = link ? input.screenOf(link.b) : null;
+    if (link && a && b) {
+      if (linkEl.hidden) linkEl.hidden = false;
+      const key = `link|${link.kind}`;
+      if (linkKey !== key) {
+        linkKey = key;
+        linkLabel.textContent = link.kind;
+        linkEl.className = `card link-card kind-${link.kind}`;
+        linkW = linkEl.offsetWidth;
+        linkH = linkEl.offsetHeight;
+      }
+      linkEl.style.transform = `translate3d(${(a.x + b.x) / 2 - linkW / 2}px, ${(a.y + b.y) / 2 - linkH / 2}px, 0)`;
+      linkEl.style.opacity = '1';
+    } else if (!linkEl.hidden) {
+      linkEl.hidden = true;
+    }
+  }
+
+  function updateBadges(input: CardInput): void {
+    const { model, mode, sim, labelMode } = input;
+    let used = 0;
+    const now = performance.now();
+    if (mode === 'build' && sim && labelMode !== 'off') {
+      for (const link of model.links) {
+        if (link.kind !== 'flows' || link.capacity === undefined || used >= BADGE_POOL) continue;
+        const a = input.screenOf(link.a);
+        const b = input.screenOf(link.b);
+        const id = queueId(link);
+        const want = queueBadge(sim.queues[id]?.length ?? 0, link.capacity, sim.held[id]?.length ?? 0);
+        const shown = clampChange(badgeShown.get(link.id), want, now);
+        badgeShown.set(link.id, shown);
+        if (!a || !b) continue;
+        const el = badges[used++];
+        if (el.hidden) el.hidden = false;
+        if (el.textContent !== shown.value) {
+          el.textContent = shown.value;
+          el.setAttribute('aria-label', `queue ${shown.value}`);
+        }
+        el.style.transform = `translate3d(${(a.x + b.x) / 2}px, ${(a.y + b.y) / 2}px, 0) translate(-50%, -50%)`;
+      }
+    }
+    for (let i = used; i < BADGE_POOL; i++) if (!badges[i].hidden) badges[i].hidden = true;
+  }
+
+  return {
+    update(input) {
+      update(input);
+      updateBadges(input);
+    },
+    dispose() {
+      for (const n of pool) n.el.remove();
+      for (const b of badges) b.remove();
+      linkEl.remove();
+    },
+  };
+}

@@ -1,0 +1,37 @@
+{
+  "row": "node-1 off at 1: game and grafana spread at 40, prometheus-0 stuck Terminating",
+  "preset": "ladder-22",
+  "ticks": 40,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": [
+    "2 up-n1 off by owner",
+    "7 notready-n1 on by up-n1@2",
+    "37 evict-n1 on by notready-n1@7",
+    "38 game@1 departs node:node-1>pending",
+    "38 grafana@1 departs node:node-1>pending",
+    "38 prometheus-0@1 departs node:node-1>term-n1",
+    "39 game@1 at pending",
+    "39 grafana@1 at pending",
+    "39 prometheus-0@1 at term-n1",
+    "39 game@1 departs pending>node:node-2",
+    "39 grafana@1 departs pending>node:node-3",
+    "40 game@1 at node:node-2",
+    "40 grafana@1 at node:node-3"
+  ],
+  "why": {
+    "40": {
+      "prometheus-0": [
+        "#prometheus-0 waits at term-n1 since 39 for not notready-n1",
+        "notready-n1 on at 7 by up-n1@2",
+        "up-n1 off at 2 by owner"
+      ]
+    }
+  }
+}

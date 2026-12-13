@@ -1,0 +1,335 @@
+{
+  "name": "deploy-pipeline",
+  "title": "How a change reaches app.example.com",
+  "claims": [
+    {
+      "id": "z-forge",
+      "container": "Zone",
+      "label": "forge",
+      "members": ["pr", "b-checks", "reviewer", "approved", "merge"],
+      "say": "The forge holds the pull request, its checks, the review and the merge."
+    },
+    {
+      "id": "z-build",
+      "container": "Zone",
+      "label": "build",
+      "members": ["main", "build", "registry", "pin-job", "deploy"],
+      "say": "The build zone turns main into a pinned image."
+    },
+    {
+      "id": "z-cluster",
+      "container": "Zone",
+      "label": "cluster",
+      "members": ["b-argocd", "live", "probe"],
+      "say": "The cluster runs the pinned version and checks it."
+    },
+    {
+      "id": "pr",
+      "form": "Thing",
+      "label": "pull request",
+      "aspects": ["event"],
+      "key": "sha",
+      "say": "A pull request is opened or updated for a commit sha; each push is an event."
+    },
+    {
+      "id": "b-checks",
+      "container": "Block",
+      "label": "CI checks",
+      "members": ["c-start", "c-lint", "c-tests", "c-browser", "c-all", "green"],
+      "ports": ["c-start", "green"],
+      "status": "pending",
+      "say": "The CI checks are one block: the pull request enters at its start, and the green result leaves it."
+    },
+    {
+      "id": "c-start",
+      "form": "When",
+      "rule": "relay",
+      "label": "checks start",
+      "say": "When the pull request changes, the checks start."
+    },
+    { "id": "c-lint", "form": "When", "rule": "relay", "label": "lint", "status": "ok", "say": "Lint passed." },
+    { "id": "c-tests", "form": "When", "rule": "relay", "label": "tests", "status": "ok", "say": "The tests passed." },
+    {
+      "id": "c-browser",
+      "form": "When",
+      "rule": "relay",
+      "label": "browser tests",
+      "status": "pending",
+      "say": "The browser tests are still running."
+    },
+    {
+      "id": "c-all",
+      "form": "When",
+      "rule": "and",
+      "label": "all checks pass",
+      "say": "When lint, tests and browser tests all pass, the checks are green."
+    },
+    {
+      "id": "green",
+      "form": "Thing",
+      "label": "checks green",
+      "aspects": ["state"],
+      "key": "sha",
+      "say": "Checks green is held for one sha."
+    },
+    {
+      "id": "reviewer",
+      "form": "Thing",
+      "label": "reviewer",
+      "aspects": ["event"],
+      "say": "The reviewer is the authority the pull request asks."
+    },
+    {
+      "id": "approved",
+      "form": "Thing",
+      "label": "review approved",
+      "aspects": ["state"],
+      "key": "sha",
+      "say": "Review approved is held for one sha."
+    },
+    {
+      "id": "merge",
+      "form": "When",
+      "rule": "and",
+      "label": "merge",
+      "say": "When the checks are green and the review is approved for the same sha, the pull request merges."
+    },
+    {
+      "id": "main",
+      "form": "Store",
+      "label": "main branch",
+      "aspects": ["history"],
+      "key": "sha",
+      "say": "Main keeps every merged sha in its history."
+    },
+    {
+      "id": "build",
+      "form": "When",
+      "rule": "relay",
+      "label": "build image",
+      "say": "Each new sha on main is built into an image."
+    },
+    {
+      "id": "registry",
+      "form": "Store",
+      "label": "image registry",
+      "key": "sha",
+      "say": "The registry holds one image per sha."
+    },
+    {
+      "id": "pin-job",
+      "form": "When",
+      "rule": "relay",
+      "label": "pin job",
+      "say": "The pin job writes the new image to the deploy branch."
+    },
+    {
+      "id": "deploy",
+      "form": "Store",
+      "label": "deploy branch",
+      "aspects": ["event", "history"],
+      "key": "sha",
+      "say": "The deploy branch holds the pinned sha; a new pin is an event, and its log is history."
+    },
+    {
+      "id": "b-argocd",
+      "container": "Block",
+      "label": "ArgoCD",
+      "members": ["a-wait", "a-poll", "a-sync"],
+      "ports": ["a-sync"],
+      "loop": true,
+      "period": "3 min",
+      "say": "ArgoCD is a loop that turns every 3 minutes."
+    },
+    {
+      "id": "a-wait",
+      "form": "When",
+      "rule": "wait",
+      "label": "wait",
+      "duration": "3 min",
+      "say": "ArgoCD waits 3 minutes."
+    },
+    { "id": "a-poll", "form": "When", "rule": "relay", "label": "poll", "say": "Then it reads the deploy branch." },
+    {
+      "id": "a-sync",
+      "form": "When",
+      "rule": "and",
+      "label": "sync",
+      "say": "When the poll runs and the deploy branch has a new sha, ArgoCD syncs it."
+    },
+    {
+      "id": "live",
+      "form": "Thing",
+      "label": "running version",
+      "aspects": ["state"],
+      "key": "sha",
+      "evidence": "live",
+      "say": "The running version is held for one sha, read live from the cluster."
+    },
+    {
+      "id": "probe",
+      "form": "When",
+      "rule": "relay",
+      "label": "probe",
+      "status": "ok",
+      "say": "The probe sees the new commit online."
+    },
+    { "id": "l-pr-start", "link": "cause", "from": "pr", "to": "c-start", "say": "A push starts the checks." },
+    { "id": "l-start-lint", "link": "cause", "from": "c-start", "to": "c-lint", "say": "The start runs lint." },
+    { "id": "l-start-tests", "link": "cause", "from": "c-start", "to": "c-tests", "say": "The start runs the tests." },
+    {
+      "id": "l-start-browser",
+      "link": "cause",
+      "from": "c-start",
+      "to": "c-browser",
+      "say": "The start runs the browser tests."
+    },
+    { "id": "l-lint-all", "link": "cause", "from": "c-lint", "to": "c-all", "say": "Lint feeds the all-pass check." },
+    {
+      "id": "l-tests-all",
+      "link": "cause",
+      "from": "c-tests",
+      "to": "c-all",
+      "say": "The tests feed the all-pass check."
+    },
+    {
+      "id": "l-browser-all",
+      "link": "cause",
+      "from": "c-browser",
+      "to": "c-all",
+      "say": "The browser tests feed the all-pass check."
+    },
+    {
+      "id": "l-all-green",
+      "link": "cause",
+      "from": "c-all",
+      "to": "green",
+      "say": "All checks passing sets checks green."
+    },
+    {
+      "id": "l-pr-green",
+      "link": "cause",
+      "from": "pr",
+      "to": "green",
+      "clears": true,
+      "say": "A newer sha clears the older checks green."
+    },
+    {
+      "id": "l-review",
+      "link": "wish",
+      "from": "pr",
+      "to": "reviewer",
+      "status": "pending",
+      "say": "The pull request asks the reviewer; the wish is pending and can expire."
+    },
+    {
+      "id": "l-approve",
+      "link": "cause",
+      "from": "reviewer",
+      "to": "approved",
+      "say": "The reviewer's yes sets review approved."
+    },
+    {
+      "id": "l-pr-approved",
+      "link": "cause",
+      "from": "pr",
+      "to": "approved",
+      "clears": true,
+      "say": "A newer sha clears the older approval."
+    },
+    {
+      "id": "l-green-merge",
+      "link": "cause",
+      "from": "green",
+      "to": "merge",
+      "say": "Checks green is one premise of the merge."
+    },
+    {
+      "id": "l-approved-merge",
+      "link": "cause",
+      "from": "approved",
+      "to": "merge",
+      "say": "Review approved is the other premise of the merge."
+    },
+    {
+      "id": "l-merge-main",
+      "link": "flow",
+      "from": "merge",
+      "to": "main",
+      "say": "The merge moves the sha onto main."
+    },
+    {
+      "id": "l-main-build",
+      "link": "flow",
+      "from": "main",
+      "to": "build",
+      "capacity": 1,
+      "say": "New shas queue for the build, one at a time; while the queue is full, main shows waiting."
+    },
+    {
+      "id": "l-build-registry",
+      "link": "flow",
+      "from": "build",
+      "to": "registry",
+      "say": "The built image moves into the registry."
+    },
+    {
+      "id": "l-registry-pin",
+      "link": "flow",
+      "from": "registry",
+      "to": "pin-job",
+      "say": "The new image goes to the pin job."
+    },
+    {
+      "id": "l-pin-deploy",
+      "link": "flow",
+      "from": "pin-job",
+      "to": "deploy",
+      "say": "The pin job writes the sha to the deploy branch."
+    },
+    { "id": "l-wait-poll", "link": "cause", "from": "a-wait", "to": "a-poll", "say": "After the wait, ArgoCD polls." },
+    {
+      "id": "l-poll-wait",
+      "link": "cause",
+      "from": "a-poll",
+      "to": "a-wait",
+      "say": "After the poll, the wait starts again."
+    },
+    {
+      "id": "l-poll-sync",
+      "link": "cause",
+      "from": "a-poll",
+      "to": "a-sync",
+      "say": "The poll is one premise of the sync."
+    },
+    {
+      "id": "l-deploy-sync",
+      "link": "cause",
+      "from": "deploy",
+      "to": "a-sync",
+      "say": "A new sha on the deploy branch is the other premise of the sync."
+    },
+    {
+      "id": "l-sync-live",
+      "link": "flow",
+      "from": "a-sync",
+      "to": "live",
+      "say": "The sync moves the new version into the cluster."
+    },
+    {
+      "id": "l-sync-clears",
+      "link": "cause",
+      "from": "a-sync",
+      "to": "live",
+      "clears": true,
+      "say": "Each sync clears the older running version."
+    },
+    {
+      "id": "l-live-probe",
+      "link": "cause",
+      "from": "live",
+      "to": "probe",
+      "say": "The running version is what the probe checks."
+    }
+  ]
+}

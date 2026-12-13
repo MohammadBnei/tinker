@@ -1,0 +1,20 @@
+{
+  "row": "model-gateway pod a down at 1: still up (1 of 2); pod b at 5: down, the fleet follows",
+  "preset": "services",
+  "ticks": 8,
+  "presses": [
+    {
+      "at": 1,
+      "target": "gwa-up",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 5,
+      "target": "gwb-up",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": ["2 gwa-up off by owner", "6 gwb-up off by owner", "7 llm off by gwb-up", "8 fleet off by llm"]
+}

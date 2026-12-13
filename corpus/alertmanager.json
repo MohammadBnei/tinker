@@ -1,0 +1,171 @@
+{
+  "name": "alertmanager",
+  "title": "Prometheus to Alertmanager",
+  "claims": [
+    {
+      "id": "z-prom",
+      "container": "Zone",
+      "label": "Prometheus",
+      "members": ["samples", "b-rule", "for-wait", "firing"],
+      "say": "Prometheus scrapes, evaluates the rule and holds firing alerts."
+    },
+    {
+      "id": "z-am",
+      "container": "Zone",
+      "label": "Alertmanager",
+      "members": ["groups", "group-wait", "notify"],
+      "say": "Alertmanager groups alerts and sends notifications."
+    },
+    {
+      "id": "z-people",
+      "container": "Zone",
+      "label": "people",
+      "members": ["on-call"],
+      "say": "The people who answer alerts."
+    },
+    {
+      "id": "samples",
+      "form": "Store",
+      "label": "up series",
+      "aspects": ["history"],
+      "key": "instance",
+      "evidence": "live",
+      "say": "The up series holds one sample history per instance, read live."
+    },
+    {
+      "id": "b-rule",
+      "container": "Block",
+      "label": "rule InstanceDown",
+      "members": ["eval-wait", "eval"],
+      "ports": ["eval"],
+      "loop": true,
+      "period": "30 s",
+      "say": "The alert rule is a loop that evaluates every 30 seconds."
+    },
+    {
+      "id": "eval-wait",
+      "form": "When",
+      "rule": "wait",
+      "label": "evaluation interval",
+      "duration": "30 s",
+      "say": "The rule waits 30 seconds between evaluations."
+    },
+    {
+      "id": "eval",
+      "form": "When",
+      "rule": "relay",
+      "label": "up == 0",
+      "say": "When an instance reports up == 0, the rule emits an alert for it."
+    },
+    {
+      "id": "for-wait",
+      "form": "When",
+      "rule": "wait",
+      "label": "for 5 min",
+      "duration": "5 min",
+      "say": "An alert must stay true for 5 minutes before it fires."
+    },
+    {
+      "id": "firing",
+      "form": "Store",
+      "label": "firing alerts",
+      "key": "fingerprint",
+      "status": "failed",
+      "say": "Firing alerts are held one per fingerprint."
+    },
+    {
+      "id": "groups",
+      "form": "Store",
+      "label": "alert groups",
+      "key": "fingerprint",
+      "groupBy": ["alertname", "cluster"],
+      "say": "Alertmanager folds alerts into groups by alertname and cluster."
+    },
+    {
+      "id": "group-wait",
+      "form": "When",
+      "rule": "wait",
+      "label": "group_wait",
+      "duration": "30 s",
+      "say": "Each new group waits 30 seconds to collect its alerts, so 5 alerts in 2 groups give 2 notifications."
+    },
+    {
+      "id": "notify",
+      "form": "When",
+      "rule": "relay",
+      "label": "notify",
+      "say": "One notification is sent per group."
+    },
+    {
+      "id": "on-call",
+      "form": "Thing",
+      "label": "on-call engineer",
+      "say": "The on-call engineer is the authority the notification asks."
+    },
+    {
+      "id": "l-samples-eval",
+      "link": "cause",
+      "from": "samples",
+      "to": "eval",
+      "say": "Each new sample feeds the rule."
+    },
+    {
+      "id": "l-wait-eval",
+      "link": "cause",
+      "from": "eval-wait",
+      "to": "eval",
+      "say": "After the interval, the rule evaluates."
+    },
+    {
+      "id": "l-eval-wait",
+      "link": "cause",
+      "from": "eval",
+      "to": "eval-wait",
+      "say": "After the evaluation, the interval starts again."
+    },
+    {
+      "id": "l-eval-for",
+      "link": "flow",
+      "from": "eval",
+      "to": "for-wait",
+      "say": "An alert moves into its 5 minute wait."
+    },
+    {
+      "id": "l-for-firing",
+      "link": "flow",
+      "from": "for-wait",
+      "to": "firing",
+      "say": "After 5 minutes the alert is firing."
+    },
+    {
+      "id": "l-firing-groups",
+      "link": "flow",
+      "from": "firing",
+      "to": "groups",
+      "capacity": 50,
+      "say": "Firing alerts queue into Alertmanager, up to 50; a full queue holds Prometheus as waiting."
+    },
+    {
+      "id": "l-groups-wait",
+      "link": "flow",
+      "from": "groups",
+      "to": "group-wait",
+      "say": "Each group moves into its group_wait."
+    },
+    {
+      "id": "l-wait-notify",
+      "link": "flow",
+      "from": "group-wait",
+      "to": "notify",
+      "say": "After group_wait, the whole group moves to notify."
+    },
+    {
+      "id": "l-page",
+      "link": "wish",
+      "from": "notify",
+      "to": "on-call",
+      "status": "pending",
+      "say": "The notification asks the on-call engineer to act; the wish is pending and can expire."
+    }
+  ]
+}

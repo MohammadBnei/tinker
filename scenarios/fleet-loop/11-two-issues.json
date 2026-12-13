@@ -1,0 +1,75 @@
+{
+  "row": "press 101 at 0 and 102 at 1, MERGE 102 at 12, FIX 101 at 11",
+  "preset": "fleet-loop",
+  "ticks": 24,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    },
+    {
+      "at": 1,
+      "target": "issue",
+      "actor": "session",
+      "key": "102"
+    },
+    {
+      "at": 11,
+      "target": "fix",
+      "actor": "you",
+      "key": "101"
+    },
+    {
+      "at": 12,
+      "target": "merge",
+      "actor": "you",
+      "key": "102"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 102@1 spawned at issue by session",
+    "2 101@1 at doubt",
+    "2 102@1 departs issue>doubt",
+    "3 102@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 102@1 departs doubt>core",
+    "5 101@1 departs core>build",
+    "6 101@1 at build",
+    "6 102@1 at core",
+    "6 102@1 departs core>build",
+    "7 102@1 at build",
+    "10 101@1 departs build>pr",
+    "11 101@1 at pr",
+    "11 102@1 departs build>pr",
+    "12 102@1 at pr",
+    "12 fix(101@1) on by you",
+    "13 merge(102@1) on by you",
+    "13 fix(101@1) off",
+    "13 101@2 departs pr>back",
+    "13 revoked 101@1: no claims",
+    "14 101@2 at back",
+    "14 merge(102@1) off",
+    "14 approved(102@1) on by merge",
+    "16 ci(102@1) on by pr@12",
+    "16 101@2 departs back>core",
+    "17 101@2 at core",
+    "17 cig(102@1) on by ci",
+    "17 101@2 departs core>build",
+    "18 101@2 at build",
+    "18 canMerge(102@1) on by cig",
+    "19 102@1 departs pr>merged",
+    "20 102@1 at merged",
+    "20 102@1 ended win",
+    "20 ci(102@1) off by ended",
+    "20 cig(102@1) off by ended",
+    "20 approved(102@1) off by ended",
+    "20 canMerge(102@1) off by ended",
+    "22 101@2 departs build>pr",
+    "23 101@2 at pr"
+  ]
+}

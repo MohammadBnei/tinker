@@ -1,0 +1,44 @@
+{
+  "row": "+ FIX at 15 (no MERGE)",
+  "preset": "fleet-loop",
+  "ticks": 33,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    },
+    {
+      "at": 15,
+      "target": "fix",
+      "actor": "you"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 101@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 101@1 departs core>build",
+    "6 101@1 at build",
+    "10 101@1 departs build>pr",
+    "11 101@1 at pr",
+    "15 ci(101@1) on by pr@11",
+    "16 cig(101@1) on by ci",
+    "16 fix(101@1) on by you",
+    "17 fix(101@1) off",
+    "17 101@2 departs pr>back",
+    "17 revoked 101@1: ci(101@1), cig(101@1)",
+    "18 101@2 at back",
+    "20 101@2 departs back>core",
+    "21 101@2 at core",
+    "21 101@2 departs core>build",
+    "22 101@2 at build",
+    "26 101@2 departs build>pr",
+    "27 101@2 at pr",
+    "31 ci(101@2) on by pr@27",
+    "32 cig(101@2) on by ci"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "row": "helper 1 off at 0, press at 0: 2 of 3 still hold, the door stays open",
+  "preset": "ladder-8",
+  "ticks": 3,
+  "presses": [
+    {
+      "at": 0,
+      "target": "h1",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at start by owner",
+    "1 h1 off by owner",
+    "1 1@1 departs start>hall",
+    "2 1@1 at hall",
+    "2 1@1 departs hall>end",
+    "3 1@1 at end",
+    "3 1@1 ended win"
+  ],
+  "why": {
+    "3": {
+      "1": ["#1 at end since 3, from hall at 2 via door", "door on at 0"]
+    }
+  }
+}

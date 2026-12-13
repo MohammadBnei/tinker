@@ -1,0 +1,52 @@
+{
+  "row": "owner ruling 4: a push after the ending reopens #101 as @2",
+  "preset": "fleet-loop",
+  "ticks": 22,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    },
+    {
+      "at": 11,
+      "target": "merge",
+      "actor": "you"
+    },
+    {
+      "at": 19,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 101@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 101@1 departs core>build",
+    "6 101@1 at build",
+    "10 101@1 departs build>pr",
+    "11 101@1 at pr",
+    "12 merge(101@1) on by you",
+    "13 merge(101@1) off",
+    "13 approved(101@1) on by merge",
+    "15 ci(101@1) on by pr@11",
+    "16 cig(101@1) on by ci",
+    "17 canMerge(101@1) on by cig",
+    "18 101@1 departs pr>merged",
+    "19 101@1 at merged",
+    "19 101@1 ended win",
+    "19 ci(101@1) off by ended",
+    "19 cig(101@1) off by ended",
+    "19 approved(101@1) off by ended",
+    "19 canMerge(101@1) off by ended",
+    "20 101@2 spawned again at issue by session",
+    "20 101@2 departs issue>doubt",
+    "20 revoked 101@1: no claims",
+    "21 101@2 at doubt"
+  ]
+}

@@ -1,0 +1,31 @@
+# Plain checks for a public repo: typecheck, lint, tests and the page build.
+# Runs on the public `ubuntu-latest` label (GitHub hosted, or any Forgejo
+# runner that offers it). Forgejo reads .github/workflows when it has no
+# .forgejo/workflows.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # ponytail: tag pin; pin to a commit SHA once the repo is public and Renovate/Dependabot is on.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun test
+      - run: bun run build

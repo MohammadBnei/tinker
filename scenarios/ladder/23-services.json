@@ -1,0 +1,50 @@
+{
+  "row": "auth off at 1: the alert waits after notified; on at 12: it resolves",
+  "preset": "ladder-23",
+  "ticks": 25,
+  "presses": [
+    {
+      "at": 1,
+      "target": "ak-up",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 12,
+      "target": "ak-up",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 ak-up off by owner",
+    "3 ak-down on by ak-up",
+    "4 fleet off by ak-down",
+    "6 ak-rule on by ak-down@3",
+    "7 auth-down@1 spawned at src-page by ak-rule",
+    "7 auth-down@1 departs src-page>app:alertmanager",
+    "8 auth-down@1 at app:alertmanager",
+    "11 auth-down@1 departs app:alertmanager>sent",
+    "12 auth-down@1 at sent",
+    "13 ak-up on by owner",
+    "13 chat(auth-down@1) on by sent",
+    "14 ak-down off by ak-up",
+    "15 fleet on by ak-down",
+    "15 ak-rule off by ak-down",
+    "16 auth-down@1 departs sent>responder",
+    "17 auth-down@1 at responder",
+    "20 auth-down@1 departs responder>resolved",
+    "21 auth-down@1 at resolved",
+    "21 auth-down@1 ended win",
+    "21 chat(auth-down@1) off by ended"
+  ],
+  "why": {
+    "25": {
+      "auth-down": [
+        "#auth-down at resolved since 21, from responder at 20 via not ak-down",
+        "ak-down off at 14 by ak-up",
+        "ak-up on at 13 by owner"
+      ]
+    }
+  }
+}

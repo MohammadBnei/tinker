@@ -1,0 +1,24 @@
+{
+  "row": "light off at 0, press at 0: the item waits at B",
+  "preset": "ladder-3",
+  "ticks": 5,
+  "presses": [
+    {
+      "at": 0,
+      "target": "light",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    }
+  ],
+  "events": ["1 1@1 spawned at start by owner", "1 light off by owner", "1 1@1 departs start>b", "2 1@1 at b"],
+  "why": {
+    "5": {
+      "1": ["#1 waits at b since 2 for light", "light off at 1 by owner"]
+    }
+  }
+}

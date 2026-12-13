@@ -1,0 +1,48 @@
+{
+  "row": "+ MERGE and FIX both at 11",
+  "preset": "fleet-loop",
+  "ticks": 24,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    },
+    {
+      "at": 11,
+      "target": "merge",
+      "actor": "you"
+    },
+    {
+      "at": 11,
+      "target": "fix",
+      "actor": "you"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 101@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 101@1 departs core>build",
+    "6 101@1 at build",
+    "10 101@1 departs build>pr",
+    "11 101@1 at pr",
+    "12 merge(101@1) on by you",
+    "12 fix(101@1) on by you",
+    "13 merge(101@1) off",
+    "13 fix(101@1) off",
+    "13 approved(101@1) on by merge",
+    "13 101@2 departs pr>back",
+    "13 revoked 101@1: approved(101@1)",
+    "14 101@2 at back",
+    "16 101@2 departs back>core",
+    "17 101@2 at core",
+    "17 101@2 departs core>build",
+    "18 101@2 at build",
+    "22 101@2 departs build>pr",
+    "23 101@2 at pr"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "row": "Database down at 1: auth, then the fleet fall hop by hop; AuthDown fires after 30 s held, waits out group_wait, then waits at sent for the fleet; Pigsty back at 14: resolved",
+  "preset": "services",
+  "ticks": 23,
+  "presses": [
+    {
+      "at": 1,
+      "target": "pg-up",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 14,
+      "target": "pg-up",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 pg-up off by owner",
+    "3 ak-down on by pg-up",
+    "4 fleet off by ak-down",
+    "6 ak-rule on by ak-down@3",
+    "7 auth-down@1 spawned at src-page by ak-rule",
+    "7 auth-down@1 departs src-page>app:alertmanager",
+    "8 auth-down@1 at app:alertmanager",
+    "11 auth-down@1 departs app:alertmanager>sent",
+    "12 auth-down@1 at sent",
+    "13 chat(auth-down@1) on by sent",
+    "15 pg-up on by owner",
+    "16 ak-down off by pg-up",
+    "17 fleet on by ak-down",
+    "17 ak-rule off by ak-down",
+    "18 auth-down@1 departs sent>responder",
+    "19 auth-down@1 at responder",
+    "22 auth-down@1 departs responder>resolved",
+    "23 auth-down@1 at resolved",
+    "23 auth-down@1 ended win",
+    "23 chat(auth-down@1) off by ended"
+  ],
+  "why": {
+    "14": {
+      "auth-down": [
+        "#auth-down waits at sent since 12 for fleet",
+        "fleet off at 4 by ak-down",
+        "ak-down on at 3 by pg-up",
+        "pg-up off at 2 by owner"
+      ]
+    }
+  }
+}

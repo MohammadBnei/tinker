@@ -1,0 +1,38 @@
+{
+  "row": "machine-1 off at 1: prometheus-0 Terminating at 7; on at 9: back on machine-1 at 13",
+  "preset": "ladder-17",
+  "ticks": 13,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up1",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 9,
+      "target": "up1",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 up1 off by owner",
+    "5 nr1 on by up1@2",
+    "6 prometheus-0@1 departs m1>term1",
+    "6 web@1 departs m1>pending",
+    "7 prometheus-0@1 at term1",
+    "7 web@1 at pending",
+    "7 web@1 departs pending>m2",
+    "8 web@1 at m2",
+    "10 up1 on by owner",
+    "11 nr1 off by up1",
+    "12 prometheus-0@1 departs term1>m1",
+    "13 prometheus-0@1 at m1"
+  ],
+  "why": {
+    "13": {
+      "prometheus-0": ["#prometheus-0 waits at m1 since 13 for nr1", "nr1 off at 11 by up1", "up1 on at 10 by owner"]
+    }
+  }
+}

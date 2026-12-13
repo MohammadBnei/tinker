@@ -1,0 +1,26 @@
+{
+  "row": "machine-1 off at 1: not ready at 7, toleration over at 37, pods on machine-2 at 40",
+  "preset": "ladder-20",
+  "ticks": 40,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up1",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": [
+    "2 up1 off by owner",
+    "7 nr1 on by up1@2",
+    "37 tol1 on by nr1@7",
+    "38 db@1 departs m1>pending",
+    "38 web@1 departs m1>pending",
+    "39 db@1 at pending",
+    "39 web@1 at pending",
+    "39 db@1 departs pending>m2",
+    "39 web@1 departs pending>m2",
+    "40 db@1 at m2",
+    "40 web@1 at m2"
+  ]
+}

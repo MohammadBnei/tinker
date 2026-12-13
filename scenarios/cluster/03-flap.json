@@ -1,0 +1,20 @@
+{
+  "row": "node-1 down at 1, back at 3: down 2 ticks, never NotReady (held for, not a delay line)",
+  "preset": "cluster",
+  "ticks": 10,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 3,
+      "target": "up-n1",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": ["2 up-n1 off by owner", "4 up-n1 on by owner"]
+}

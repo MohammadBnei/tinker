@@ -1,0 +1,25 @@
+{
+  "row": "press at 0, first road shut: the item takes the second exit",
+  "preset": "ladder-5",
+  "ticks": 3,
+  "presses": [
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at start by owner",
+    "1 1@1 departs start>fork",
+    "2 1@1 at fork",
+    "2 1@1 departs fork>second",
+    "3 1@1 at second",
+    "3 1@1 ended win"
+  ],
+  "why": {
+    "3": {
+      "1": ["#1 at second since 3, from fork at 2 past first-open", "first-open never on"]
+    }
+  }
+}

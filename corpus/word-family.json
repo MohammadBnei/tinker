@@ -1,0 +1,38 @@
+{
+  "name": "word-family",
+  "title": "The family of lux",
+  "claims": [
+    {
+      "id": "z-lux",
+      "container": "Zone",
+      "label": "family of lux",
+      "members": ["lux", "lumiere", "lucide", "lueur"],
+      "say": "These words belong to one family, the family of the Latin lux, light."
+    },
+    { "id": "lux", "form": "Thing", "label": "lux", "say": "Lux is the Latin root: light." },
+    { "id": "lumiere", "form": "Thing", "label": "lumière", "say": "Lumière is the French word for light." },
+    { "id": "lucide", "form": "Thing", "label": "lucide", "say": "Lucide means clear-minded." },
+    { "id": "lueur", "form": "Thing", "label": "lueur", "say": "Lueur is a faint glow." },
+    {
+      "id": "r-lumiere",
+      "link": "related",
+      "from": "lux",
+      "to": "lumiere",
+      "say": "Lumière comes from the same root as lux."
+    },
+    {
+      "id": "r-lucide",
+      "link": "related",
+      "from": "lux",
+      "to": "lucide",
+      "say": "Lucide comes from the same root as lux."
+    },
+    {
+      "id": "r-lueur",
+      "link": "related",
+      "from": "lux",
+      "to": "lueur",
+      "say": "Lueur comes from the same root as lux."
+    }
+  ]
+}

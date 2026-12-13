@@ -1,0 +1,33 @@
+{
+  "row": "heater on at 0, press at 0: warm 3 ticks later, the item passes",
+  "preset": "ladder-10",
+  "ticks": 6,
+  "presses": [
+    {
+      "at": 0,
+      "target": "heater",
+      "actor": "owner",
+      "set": true
+    },
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at start by owner",
+    "1 heater on by owner",
+    "1 1@1 departs start>b",
+    "2 1@1 at b",
+    "4 warm on by heater@1",
+    "5 1@1 departs b>end",
+    "6 1@1 at end",
+    "6 1@1 ended win"
+  ],
+  "why": {
+    "6": {
+      "1": ["#1 at end since 6, from b at 5 via warm", "warm on at 4 by heater@1", "heater on at 1 by owner"]
+    }
+  }
+}

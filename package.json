@@ -1,0 +1,27 @@
+{
+  "name": "tinker",
+  "version": "0.0.0",
+  "private": true,
+  "license": "WTFPL",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "dev": "bun items.html",
+    "serve": "bun server.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome ci .",
+    "build": "bun build items.html --outdir dist"
+  },
+  "dependencies": {
+    "ngraph.forcelayout": "4.0.0",
+    "ngraph.graph": "20.1.2",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/bun": "1.4.5",
+    "@types/three": "0.186.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "row": "machine-1 off at 1: not ready at 7 (50 s), pods on machine-2 at 10",
+  "preset": "ladder-19",
+  "ticks": 10,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up1",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": [
+    "2 up1 off by owner",
+    "7 nr1 on by up1@2",
+    "8 db@1 departs m1>pending",
+    "8 web@1 departs m1>pending",
+    "9 db@1 at pending",
+    "9 web@1 at pending",
+    "9 db@1 departs pending>m2",
+    "9 web@1 departs pending>m2",
+    "10 db@1 at m2",
+    "10 web@1 at m2"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "row": "machine-1 off at 1: pods move to machine-2 at 8; machine-2 off at 12: quorum lost at 14, nothing moves",
+  "preset": "ladder-18",
+  "ticks": 20,
+  "presses": [
+    { "at": 1, "target": "up1", "actor": "owner", "set": false },
+    { "at": 12, "target": "up2", "actor": "owner", "set": false }
+  ],
+  "events": [
+    "2 up1 off by owner",
+    "5 nr1 on by up1@2",
+    "6 db@1 departs m1>pending",
+    "6 web@1 departs m1>pending",
+    "7 db@1 at pending",
+    "7 web@1 at pending",
+    "7 db@1 departs pending>m2",
+    "7 web@1 departs pending>m2",
+    "8 db@1 at m2",
+    "8 web@1 at m2",
+    "13 up2 off by owner",
+    "14 quorum off by up2",
+    "16 nr2 on by up2@13"
+  ]
+}

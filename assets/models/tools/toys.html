@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Blocky toys for the concepts the Kenney packs do not cover. Kenney palette colours, flat shading, low segment counts.
+import * as THREE from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+
+const mat = {};
+const M = (hex) => (mat[hex] ??= new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8, flatShading: true, name: `c${hex.toString(16)}`,
+  emissive: hex === GLASS ? 0x3a5560 : 0x000000 }));
+const LAV = 0xaab3e0, DARK = 0x4a4e6e, ORANGE = 0xf3a83b, RED = 0xe8643c, WHITE = 0xe9edf6, GLASS = 0xbfe3f0;
+function mesh(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, M(color)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (rt, rb, h, s = 8) => new THREE.CylinderGeometry(rt, rb, h, s);
+
+function bell() {
+  const g = new THREE.Group();
+  g.add(mesh(box(1.0, 0.12, 0.6), LAV, 0, 0.06));               // base block
+  g.add(mesh(cyl(0.42, 0.42, 0.1), ORANGE, 0, 0.2));             // lip
+  g.add(mesh(cyl(0.3, 0.4, 0.35), ORANGE, 0, 0.42));             // body
+  g.add(mesh(cyl(0.18, 0.3, 0.25), ORANGE, 0, 0.72));            // shoulder
+  g.add(mesh(cyl(0.18, 0.18, 0.05), RED, 0, 0.87));
+  g.add(mesh(new THREE.TorusGeometry(0.09, 0.035, 4, 8), DARK, 0, 0.98));  // handle loop
+  g.add(mesh(new THREE.IcosahedronGeometry(0.09, 0), DARK, 0.0, 0.17, 0.3)); // clapper peeking out
+  return g;
+}
+function documentToy() {
+  const g = new THREE.Group();
+  g.add(mesh(box(0.9, 0.12, 0.5), LAV, 0, 0.06));
+  const sheet = new THREE.Group(); sheet.position.set(0, 0.12, 0); sheet.rotation.x = -0.25;
+  sheet.add(mesh(box(0.75, 1.0, 0.06), WHITE, 0, 0.5));
+  sheet.add(mesh(box(0.75, 0.16, 0.07), ORANGE, 0, 0.9));        // header band
+  for (let i = 0; i < 4; i++) sheet.add(mesh(box(i === 3 ? 0.35 : 0.55, 0.06, 0.07), DARK, i === 3 ? -0.1 : 0, 0.68 - i * 0.14));
+  sheet.add(mesh(new THREE.IcosahedronGeometry(0.1, 0), RED, 0.26, 0.15, 0.05)); // issue dot
+  g.add(sheet); return g;
+}
+function chat() {
+  const s = new THREE.Shape();
+  const w = 1.0, h = 0.65, r = 0.18;
+  s.moveTo(-w / 2 + r, 0); s.lineTo(-0.12, 0); s.lineTo(-0.3, -0.25); s.lineTo(-0.28, 0); // tail
+  s.lineTo(-w / 2 + r, 0); s.quadraticCurveTo(-w / 2, 0, -w / 2, r);
+  s.lineTo(-w / 2, h - r); s.quadraticCurveTo(-w / 2, h, -w / 2 + r, h);
+  s.lineTo(w / 2 - r, h); s.quadraticCurveTo(w / 2, h, w / 2, h - r);
+  s.lineTo(w / 2, r); s.quadraticCurveTo(w / 2, 0, w / 2 - r, 0); s.lineTo(-0.12, 0);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: false, curveSegments: 3 });
+  const g = new THREE.Group();
+  g.add(mesh(box(0.9, 0.12, 0.5), LAV, 0, 0.06));
+  g.add(mesh(cyl(0.04, 0.04, 0.2, 6), DARK, 0.25, 0.2));
+  g.add(mesh(geo, WHITE, 0, 0.55, -0.11));
+  for (const z of [0.13, -0.13]) for (let i = -1; i <= 1; i++) g.add(mesh(new THREE.IcosahedronGeometry(0.075, 0), DARK, i * 0.24, 0.87, z));
+  return g;
+}
+function envelope() {
+  const g = new THREE.Group();
+  g.add(mesh(box(0.9, 0.12, 0.5), LAV, 0, 0.06));
+  const e = new THREE.Group(); e.position.set(0, 0.12, 0); e.rotation.x = -0.2;
+  e.add(mesh(box(1.0, 0.66, 0.1), WHITE, 0, 0.33));
+  // flap: two slanted bars forming a V
+  e.add(mesh(box(0.62, 0.07, 0.11), DARK, -0.24, 0.47, 0, 0, 0, -0.62));
+  e.add(mesh(box(0.62, 0.07, 0.11), DARK, 0.24, 0.47, 0, 0, 0, 0.62));
+  e.add(mesh(cyl(0.11, 0.11, 0.05, 8), RED, 0, 0.32, 0.06, Math.PI / 2)); // wax seal
+  g.add(e);
+  // "send" arrow on the base
+  g.add(mesh(box(0.25, 0.05, 0.08), ORANGE, 0.22, 0.14, 0.18));
+  g.add(mesh(cyl(0, 0.08, 0.14, 3), ORANGE, 0.4, 0.14, 0.18, 0, 0, -Math.PI / 2));
+  return g;
+}
+function shield() {
+  // heater shield with a keyhole: auth
+  const s = new THREE.Shape();
+  s.moveTo(-0.4, 0.5); s.lineTo(0.4, 0.5); s.lineTo(0.4, 0.05); s.quadraticCurveTo(0.35, -0.3, 0, -0.5); s.quadraticCurveTo(-0.35, -0.3, -0.4, 0.05); s.lineTo(-0.4, 0.5);
+  const ext = (d) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 3 });
+  const g = new THREE.Group();
+  g.add(mesh(box(0.9, 0.12, 0.5), LAV, 0, 0.06));
+  const sh = new THREE.Group(); sh.position.set(0, 0.72, 0); sh.rotation.x = -0.15;
+  sh.add(mesh(ext(0.14), LAV, 0, 0, -0.07));
+  const face = mesh(ext(0.06), ORANGE, 0, 0.02, 0.05); face.scale.set(0.8, 0.8, 1); sh.add(face);
+  const back = mesh(ext(0.06), ORANGE, 0, 0.02, -0.11); back.scale.set(0.8, 0.8, 1); sh.add(back);
+  sh.add(mesh(cyl(0.08, 0.08, 0.04, 8), DARK, 0, 0.1, 0.12, Math.PI / 2));
+  sh.add(mesh(box(0.07, 0.18, 0.04), DARK, 0, -0.02, 0.12));
+  g.add(sh); return g;
+}
+
+const toys = { auth: shield(), alert: bell(), issue: documentToy(), chat: chat(), notify: envelope() };
+const exporter = new GLTFExporter();
+const out = {};
+for (const [name, g] of Object.entries(toys)) {
+  const buf = await exporter.parseAsync(g, { binary: true });
+  out[name] = btoa(String.fromCharCode(...new Uint8Array(buf)));
+}
+window.__toys = out; window.__done = true;
+</script></body></html>

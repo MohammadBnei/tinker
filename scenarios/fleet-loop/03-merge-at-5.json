@@ -1,0 +1,28 @@
+{
+  "row": "MERGE at 5",
+  "preset": "fleet-loop",
+  "ticks": 7,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    },
+    {
+      "at": 5,
+      "target": "merge",
+      "actor": "you"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 101@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 101@1 departs core>build",
+    "6 refused merge: nothing is at PR open",
+    "6 101@1 at build"
+  ]
+}

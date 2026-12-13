@@ -1,0 +1,40 @@
+{
+  "row": "+ push pr-7 at 3: it comes back as @2",
+  "preset": "deploy",
+  "ticks": 10,
+  "presses": [
+    {
+      "at": 0,
+      "target": "prOpen",
+      "actor": "author",
+      "key": "pr-7"
+    },
+    {
+      "at": 1,
+      "target": "review",
+      "actor": "you"
+    },
+    {
+      "at": 3,
+      "target": "prOpen",
+      "actor": "author",
+      "key": "pr-7"
+    }
+  ],
+  "events": [
+    "1 pr-7@1 spawned at prOpen by author",
+    "2 review(pr-7@1) on by you",
+    "3 review(pr-7@1) off",
+    "3 approved(pr-7@1) on by review",
+    "3 argo on",
+    "4 pr-7@2 spawned at prOpen by author",
+    "4 argo off",
+    "4 revoked pr-7@1: approved(pr-7@1)",
+    "6 argo on",
+    "7 argo off",
+    "8 checks(pr-7@2) on by prOpen@4",
+    "9 green(pr-7@2) on by checks",
+    "9 argo on",
+    "10 argo off"
+  ]
+}

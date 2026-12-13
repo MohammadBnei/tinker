@@ -1,0 +1,35 @@
+{
+  "row": "worker-4 and control-3 off at 1: etcd keeps 2 of 3, the pods leave worker-4 for control-1",
+  "preset": "ladder-21",
+  "ticks": 40,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up4",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 1,
+      "target": "up3",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": [
+    "2 up3 off by owner",
+    "2 up4 off by owner",
+    "7 nr3 on by up3@2",
+    "7 nr4 on by up4@2",
+    "37 tol3 on by nr3@7",
+    "37 tol4 on by nr4@7",
+    "38 db@1 departs m4>pending",
+    "38 web@1 departs m4>pending",
+    "39 db@1 at pending",
+    "39 web@1 at pending",
+    "39 db@1 departs pending>m1",
+    "39 web@1 departs pending>m1",
+    "40 db@1 at m1",
+    "40 web@1 at m1"
+  ]
+}

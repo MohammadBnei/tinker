@@ -1,0 +1,13 @@
+{
+  "row": "new pod at 0: machine-1 is full with web and db, the new pod waits in Pending",
+  "preset": "ladder-12",
+  "ticks": 4,
+  "presses": [
+    {
+      "at": 0,
+      "target": "new",
+      "actor": "owner"
+    }
+  ],
+  "events": ["1 1@1 spawned at new by owner", "1 1@1 departs new>pending", "2 1@1 at pending"]
+}

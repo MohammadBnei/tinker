@@ -1,0 +1,29 @@
+{
+  "row": "new pod at 0 and 1: both run on machine-1",
+  "preset": "ladder-11",
+  "ticks": 5,
+  "presses": [
+    {
+      "at": 0,
+      "target": "new",
+      "actor": "owner"
+    },
+    {
+      "at": 1,
+      "target": "new",
+      "actor": "owner"
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at new by owner",
+    "1 1@1 departs new>pending",
+    "2 2@1 spawned at new by owner",
+    "2 1@1 at pending",
+    "2 1@1 departs pending>m1",
+    "2 2@1 departs new>pending",
+    "3 1@1 at m1",
+    "3 2@1 at pending",
+    "3 2@1 departs pending>m1",
+    "4 2@1 at m1"
+  ]
+}

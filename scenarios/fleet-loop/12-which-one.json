@@ -1,0 +1,45 @@
+{
+  "row": "bare MERGE at 12 while 101 and 102 are both at pr",
+  "preset": "fleet-loop",
+  "ticks": 13,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    },
+    {
+      "at": 1,
+      "target": "issue",
+      "actor": "session",
+      "key": "102"
+    },
+    {
+      "at": 12,
+      "target": "merge",
+      "actor": "you"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 102@1 spawned at issue by session",
+    "2 101@1 at doubt",
+    "2 102@1 departs issue>doubt",
+    "3 102@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 102@1 departs doubt>core",
+    "5 101@1 departs core>build",
+    "6 101@1 at build",
+    "6 102@1 at core",
+    "6 102@1 departs core>build",
+    "7 102@1 at build",
+    "10 101@1 departs build>pr",
+    "11 101@1 at pr",
+    "11 102@1 departs build>pr",
+    "12 102@1 at pr",
+    "13 refused merge: which one: #101 or #102?"
+  ]
+}

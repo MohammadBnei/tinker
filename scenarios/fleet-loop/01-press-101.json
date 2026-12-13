@@ -1,0 +1,26 @@
+{
+  "row": "press issue 101 at 0",
+  "preset": "fleet-loop",
+  "ticks": 17,
+  "presses": [
+    {
+      "at": 0,
+      "target": "issue",
+      "actor": "session",
+      "key": "101"
+    }
+  ],
+  "events": [
+    "1 101@1 spawned at issue by session",
+    "1 101@1 departs issue>doubt",
+    "2 101@1 at doubt",
+    "4 101@1 departs doubt>core",
+    "5 101@1 at core",
+    "5 101@1 departs core>build",
+    "6 101@1 at build",
+    "10 101@1 departs build>pr",
+    "11 101@1 at pr",
+    "15 ci(101@1) on by pr@11",
+    "16 cig(101@1) on by ci"
+  ]
+}

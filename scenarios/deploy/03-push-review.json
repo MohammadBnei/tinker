@@ -1,0 +1,70 @@
+{
+  "row": "+ push at 3, review at 7",
+  "preset": "deploy",
+  "ticks": 20,
+  "presses": [
+    {
+      "at": 0,
+      "target": "prOpen",
+      "actor": "author",
+      "key": "pr-7"
+    },
+    {
+      "at": 1,
+      "target": "review",
+      "actor": "you"
+    },
+    {
+      "at": 3,
+      "target": "prOpen",
+      "actor": "author",
+      "key": "pr-7"
+    },
+    {
+      "at": 7,
+      "target": "review",
+      "actor": "you"
+    }
+  ],
+  "events": [
+    "1 pr-7@1 spawned at prOpen by author",
+    "2 review(pr-7@1) on by you",
+    "3 review(pr-7@1) off",
+    "3 approved(pr-7@1) on by review",
+    "3 argo on",
+    "4 pr-7@2 spawned at prOpen by author",
+    "4 argo off",
+    "4 revoked pr-7@1: approved(pr-7@1)",
+    "6 argo on",
+    "7 argo off",
+    "8 checks(pr-7@2) on by prOpen@4",
+    "8 review(pr-7@2) on by you",
+    "9 green(pr-7@2) on by checks",
+    "9 review(pr-7@2) off",
+    "9 approved(pr-7@2) on by review",
+    "9 argo on",
+    "10 canMerge(pr-7@2) on by green, approved",
+    "10 argo off",
+    "11 pr-7@2 departs prOpen>main",
+    "12 pr-7@2 at main",
+    "12 checks(pr-7@2) off by prOpen",
+    "12 argo on",
+    "12 pr-7@2 departs main>image",
+    "13 pr-7@2 at image",
+    "13 argo off",
+    "15 argo on",
+    "15 pr-7@2 departs image>pinned",
+    "16 pr-7@2 at pinned",
+    "16 argo off",
+    "16 pr-7@2 departs pinned>live",
+    "17 pr-7@2 at live",
+    "18 argo on",
+    "19 argo off",
+    "19 pr-7@2 departs live>verified",
+    "20 pr-7@2 at verified",
+    "20 pr-7@2 ended win",
+    "20 green(pr-7@2) off by ended",
+    "20 approved(pr-7@2) off by ended",
+    "20 canMerge(pr-7@2) off by ended"
+  ]
+}

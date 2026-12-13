@@ -1,0 +1,20 @@
+{
+  "row": "press start at 0: the oven keeps it 3 ticks, it ends at 6",
+  "preset": "ladder-4",
+  "ticks": 6,
+  "presses": [
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at start by owner",
+    "1 1@1 departs start>oven",
+    "2 1@1 at oven",
+    "5 1@1 departs oven>end",
+    "6 1@1 at end",
+    "6 1@1 ended win"
+  ]
+}

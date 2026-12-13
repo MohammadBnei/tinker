@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>items-first engine</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0b0f14;
+        font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: #e6edf3;
+      }
+      #scene {
+        display: block;
+        outline: none;
+        width: 100vw;
+        height: 100vh;
+      }
+      #scene:focus-visible {
+        outline: 2px solid #e6edf3;
+        outline-offset: -2px;
+      }
+      #hud {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: none;
+        /* Over the card and the list: the menu sheet inside it is never drawn behind them. */
+        z-index: 3;
+      }
+      #status {
+        font: 600 18px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        min-height: 0;
+        text-align: left;
+        pointer-events: auto;
+      }
+      /* A glyph is an inline SVG (theme.ts GLYPH_ICON), sized to the text round it. */
+      .ico {
+        width: 1em;
+        height: 1em;
+        vertical-align: -0.15em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #play,
+      #step {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #menu {
+        display: none;
+      }
+      /* On a wide screen the menu's controls sit in the one row. */
+      #more {
+        display: contents;
+      }
+      #tick {
+        color: #8b949e;
+        font-family: ui-monospace, monospace;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        pointer-events: auto;
+      }
+      button,
+      select {
+        font: inherit;
+        color: #e6edf3;
+        background: #21262d;
+        border: 1px solid #30363d;
+        border-radius: 6px;
+        padding: 10px 12px;
+        min-height: 44px;
+        min-width: 44px;
+        cursor: pointer;
+      }
+      button.dim {
+        opacity: 0.45;
+        border-style: dashed;
+      }
+      /* Your turn: the gated buttons whose item waits for you pulse amber (the waiting hue). */
+      button.turn {
+        border-color: #e69f00;
+        box-shadow: 0 0 0 2px #e69f00;
+        animation: turn 1s ease-in-out infinite alternate;
+      }
+      @keyframes turn {
+        to {
+          box-shadow: 0 0 0 5px rgb(230 159 0 / 0.35);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button.turn {
+          animation: none;
+        }
+      }
+      input {
+        font: inherit;
+        color: #e6edf3;
+        background: #0d1117;
+        border: 1px solid #30363d;
+        border-radius: 6px;
+        padding: 10px 12px;
+        min-height: 44px;
+        width: 9em;
+      }
+      .chip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        padding: 2px 8px;
+        min-height: 28px;
+        min-width: 44px;
+        border-width: 2px;
+        border-radius: 14px;
+        font: 600 13px/1 ui-monospace, monospace;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      /* A chip names its item; its border is the item's muted key tint (identity), never a status hue. */
+      .chip {
+        background: #0b0f14e6;
+        color: #e6edf3;
+      }
+      /* The rest of a node's stack, counted: the card lists them all (an iOS badge count). */
+      .chip.more {
+        border-color: #8b949e;
+        border-style: dashed;
+      }
+      .chip[aria-pressed='true'] {
+        outline: 2px solid #e6edf3;
+        outline-offset: 2px;
+      }
+      /* Quiet until chosen, as the labels: the item's tint stays (its identity), the plate goes thin. */
+      #chips .chip:not([aria-pressed='true']) {
+        background: #0b0f1480;
+        color: #c9d1d9;
+        opacity: 0.8;
+      }
+      /* Quiet by default (Google Maps' small POI text, WoW's untargeted nameplates): small, dim text on a halo, no
+         plate. Full contrast and a plate only for the chosen label and the urgent ones (waiting, your turn, failed, a
+         switch that is off), with a bar in the state's hue under it. A tap opens its card. Sizes never change with
+         the state, so a tick never moves a label. */
+      .label {
+        position: fixed;
+        top: 0;
+        left: 0;
+        color: #8b949e;
+        opacity: 0.8;
+        font-size: 12px;
+        pointer-events: auto;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: opacity 150ms, color 150ms, background-color 150ms;
+        background: transparent;
+        text-shadow: 0 0 3px #0b0f14, 0 0 2px #0b0f14;
+        border-radius: 4px;
+        padding: 0 4px;
+        /* Its slot's width (items.ts Label): the text is centred in it, so a glyph or a count that comes grows in place. */
+        box-sizing: border-box;
+        text-align: center;
+      }
+      .label .over {
+        color: #c9d1d9;
+      }
+      /* What is empty reads quieter still. */
+      .label.idle {
+        opacity: 0.65;
+      }
+      .label:hover {
+        color: #c9d1d9;
+        opacity: 1;
+      }
+      .label.urgent,
+      .label.sel {
+        color: #e6edf3;
+        opacity: 1;
+        background: #1c2128f2;
+        text-shadow: none;
+        box-shadow: inset 0 -2px 0 var(--hue, transparent);
+      }
+      .label.sel {
+        outline: 1px solid #e6edf3;
+      }
+      /* Leader lines (ggrepel's segments): faint, bright for the chosen or hovered label. Under the labels. */
+      #leaders {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+      }
+      #leaders line {
+        stroke: #8b949e;
+        stroke-width: 1;
+        opacity: 0.35;
+      }
+      #leaders line.urgent {
+        opacity: 0.6;
+      }
+      #leaders line.hot {
+        stroke: #e6edf3;
+        opacity: 0.9;
+      }
+      #leaders line[hidden] {
+        display: none;
+      }
+      .label.wrap {
+        white-space: normal;
+        width: max-content;
+        max-width: 9em;
+        text-align: center;
+        line-height: 1.2;
+      }
+      /* A world state's label is its switch: a real button, so it takes a tap. */
+      .label.switch {
+        pointer-events: auto;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+        min-height: 32px;
+        min-width: 0;
+        padding: 2px 10px;
+        border: 1px solid #30363d80;
+        border-radius: 14px;
+        background: transparent;
+        color: #8b949e;
+      }
+      /* Flipped, not landed yet: dashed until the next tick (the dashed "+N" chip's "not here yet" line). */
+      .label.switch.pending {
+        border-style: dashed;
+        color: #e6edf3;
+      }
+      .label.switch .ico + .ico {
+        margin-left: 4px;
+      }
+      /* A switch's state in a word (iOS Settings' row): ON filled, OFF an outline, so the two differ in more than hue. */
+      .label .st {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 0 5px;
+        border: 1px solid currentColor;
+        border-radius: 8px;
+        font: 700 10px/14px ui-monospace, monospace;
+        letter-spacing: 0.04em;
+        text-shadow: none;
+      }
+      .label .st.on {
+        background: #e6edf3;
+        border-color: #e6edf3;
+        color: #0b0f14;
+      }
+      .label .st.off {
+        color: #e6edf3;
+      }
+      /* A press queued for the next tick: dashed, with the step glyph and its count (the switch's "not landed yet"). */
+      #presses > button.pending {
+        border-style: dashed;
+        border-color: #e6edf3;
+      }
+      /* Paused with a change waiting for the next tick: Step, the control that lands it, glows (neutral, not a status). */
+      #step.nudge {
+        border-color: #e6edf3;
+        box-shadow: 0 0 0 2px #e6edf3;
+      }
+      #hint {
+        align-self: flex-start;
+        pointer-events: auto;
+        min-height: 32px;
+        padding: 4px 10px;
+        border-radius: 16px;
+        font-size: 13px;
+      }
+      #card-switch[aria-pressed='true'],
+      #card-why[aria-pressed='true'] {
+        color: #e6edf3;
+        border-color: #e6edf3;
+      }
+      /* No room: the glyph and the count only; a switch keeps its name, so it is never a bare glyph. */
+      .label.short:not(.switch) .n {
+        display: none;
+      }
+      /* A machine with a folded badge keeps its name and the badge (the tap that opens it); its count goes instead. */
+      .label.short:has(.fold) .n {
+        display: inline;
+      }
+      .label.short:has(.fold) .c {
+        display: none;
+      }
+      /* A room's folded parts (a phone): a dashed badge with the stack glyph and their count, as the "+N" chip. */
+      .label .fold {
+        margin-left: 3px;
+        padding: 0 2px;
+        font-size: 10px;
+        border: 1px dashed #8b949e;
+        border-radius: 6px;
+      }
+      .label.yourTurn {
+        font-weight: 700;
+      }
+      /* The list twin: closed it is one small button, so it never covers the stage. */
+      #twin {
+        position: fixed;
+        left: 8px;
+        bottom: 8px;
+        max-width: calc(100vw - 16px);
+        max-height: 45vh;
+        overflow: auto;
+        background: #0b0f14e6;
+        border: 1px solid #30363d;
+        border-radius: 6px;
+        /* Over the bar it sits on; the menu closes it when it opens (one sheet at a time). */
+        z-index: 4;
+      }
+      #twin summary {
+        padding: 10px 12px;
+        min-height: 24px;
+        cursor: pointer;
+      }
+      /* Open, the list sits above its button, and the button stays where it was (the dock keeps its List). */
+      #twin[open] {
+        bottom: 62px;
+      }
+      #twin[open] summary {
+        position: fixed;
+        left: 8px;
+        bottom: 8px;
+        background: #0b0f14e6;
+        border: 1px solid #30363d;
+        border-radius: 6px;
+      }
+      #list {
+        margin: 0;
+        padding: 0 8px 8px;
+        list-style: none;
+      }
+      #list button {
+        width: 100%;
+        text-align: left;
+        min-height: 36px;
+        padding: 6px 8px;
+        border-color: transparent;
+        background: none;
+      }
+      #list button.idle {
+        color: #8b949e;
+      }
+      /* The card: the focused item's why-chain, or a chosen mark's full text. A side panel on a wide screen, a
+         sheet above the list on a phone. */
+      #card {
+        position: fixed;
+        right: 8px;
+        top: 150px;
+        width: min(380px, calc(100vw - 16px));
+        max-height: calc(100vh - 230px);
+        overflow: auto;
+        background: #0b0f14ee;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 10px 12px;
+        box-sizing: border-box;
+        z-index: 2;
+      }
+      #card header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #card-title {
+        flex: 1;
+        font: 600 15px/1.3 ui-monospace, monospace;
+      }
+      #card-items {
+        margin-top: 8px;
+      }
+      #card-items .chip {
+        position: static;
+      }
+      #card ol {
+        margin: 8px 0 0;
+        padding-left: 1.2em;
+      }
+      /* The key is a set of entries, not steps: no numbers. */
+      #card ol.legend {
+        list-style: none;
+        padding-left: 0;
+      }
+      #card li + li {
+        margin-top: 4px;
+        color: #c9d1d9;
+      }
+      /* The ladder's step: a plate at the top, the task always in view, never over the tick controls. */
+      #ladder {
+        pointer-events: auto;
+        background: #0b0f14e6;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 6px;
+        max-width: 560px;
+      }
+      #ladder p {
+        margin: 6px 4px 0;
+      }
+      .lhead {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      #l-title {
+        flex: 1;
+        text-align: left;
+        font-weight: 600;
+        border-color: transparent;
+        background: none;
+      }
+      #l-title .step {
+        color: #8b949e;
+        font-weight: 400;
+      }
+      #l-prev[aria-disabled='true'] {
+        opacity: 0.35;
+      }
+      /* Progress: one segment a step, filled neutral when passed (never by hue: the done strip alone carries the win
+         hue), ringed for this one (Opus Magnum's check marks). Next keeps its plain look: the strip is the one cue. */
+      #l-dots {
+        display: flex;
+        gap: 3px;
+        margin: 6px 4px 0;
+      }
+      #l-dots span {
+        flex: 1;
+        height: 6px;
+        border-radius: 3px;
+        background: #30363d;
+      }
+      #l-dots span.done {
+        background: #8b949e;
+      }
+      #l-dots span.cur {
+        outline: 1px solid #e6edf3;
+        outline-offset: 1px;
+      }
+      #l-task {
+        font-weight: 600;
+      }
+      #l-choices {
+        border: 0;
+        margin: 6px 0 0;
+        padding: 0 4px;
+      }
+      #l-choices legend {
+        padding: 0;
+      }
+      #l-choices[hidden] {
+        display: none;
+      }
+      #l-options {
+        margin-top: 6px;
+      }
+      /* A tried wrong answer: dashed and dim (no hue alone: its verdict line says it). */
+      #l-options button[data-tried] {
+        opacity: 0.45;
+        border-style: dashed;
+      }
+      #l-options button[data-right] {
+        border-color: var(--win, #e6edf3);
+        box-shadow: 0 0 0 1px var(--win, #e6edf3);
+      }
+      #l-verdict:empty {
+        height: 0;
+        margin: 0;
+        overflow: hidden;
+      }
+      #l-intro {
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+        color: #c9d1d9;
+      }
+      #l-intro p {
+        flex: 1;
+      }
+      #l-intro[hidden] {
+        display: none;
+      }
+      #l-intro b {
+        color: #e6edf3;
+      }
+      /* Empty: rendered at zero height, never display:none, so the live region stays in the tree and the pass is spoken. */
+      #l-done:empty {
+        height: 0;
+        margin: 0;
+        overflow: hidden;
+      }
+      #l-done .ok,
+      #l-verdict .ok {
+        color: var(--win, #e6edf3);
+        font-weight: 700;
+      }
+      /* A phone (under 900 px wide): the status is one line on top, the controls one thin bar at the bottom. */
+      @media (max-width: 899px) {
+        /* Two lines, so the words that matter are not cut; a tap opens the rest. */
+        #status {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          line-clamp: 2;
+          overflow: hidden;
+          font-size: 15px;
+          /* Two lines always: a short line does not pull the map's room up, so nothing under it moves. */
+          min-height: 2.6em;
+        }
+        #tick {
+          font-size: 12px;
+          margin-top: -6px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        #play .txt,
+        #step .txt {
+          display: none;
+        }
+        #bar {
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+          background: #0b0f14ee;
+          border-top: 1px solid #30363d;
+          flex-wrap: nowrap;
+        }
+        #preset {
+          max-width: 28vw;
+        }
+        #menu {
+          display: inline-block;
+        }
+        #menu[aria-expanded='true'] {
+          border-color: #e6edf3;
+        }
+        /* The menu: a sheet over the bar. Closed, only a press whose item waits for you stays out, above the bar. */
+        #more {
+          display: flex;
+          position: fixed;
+          left: 8px;
+          right: 8px;
+          bottom: 68px;
+          flex-direction: column;
+          align-items: stretch;
+          max-height: 60vh;
+          overflow: auto;
+        }
+        #more #presses {
+          flex-direction: column;
+        }
+        #menu[aria-expanded='true'] + #more {
+          padding: 8px;
+          background: #0b0f14f2;
+          border: 1px solid #30363d;
+          border-radius: 8px;
+        }
+        #menu[aria-expanded='false'] + #more {
+          pointer-events: none;
+        }
+        #menu[aria-expanded='false'] + #more > :not(#presses),
+        #menu[aria-expanded='false'] + #more #presses > :not(.turn):not(.source) {
+          display: none;
+        }
+        /* A source press (it starts an item: "start", "new pod") stays in the dock, not behind "more"; so does a press
+           whose item waits for you. Side by side, their names wrapped, never cut. */
+        #menu[aria-expanded='false'] + #more .turn,
+        #menu[aria-expanded='false'] + #more .source {
+          pointer-events: auto;
+        }
+        #menu[aria-expanded='false'] + #more #presses {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+        #menu[aria-expanded='false'] + #more #presses > button {
+          flex: 1 1 40%;
+          min-width: 0;
+          padding: 6px 8px;
+          font-size: 13px;
+          line-height: 1.2;
+        }
+        #key {
+          width: auto;
+        }
+        /* The list twin sits at the bar's right end and opens upward. */
+        #twin {
+          left: auto;
+          right: 8px;
+          bottom: 8px;
+          max-height: 50vh;
+        }
+        /* Open, the list sits above the bar, never over it. */
+        #twin[open] {
+          bottom: 68px;
+          left: 8px;
+          max-height: calc(100vh - 160px);
+        }
+        #twin[open] summary {
+          left: auto;
+          right: 8px;
+        }
+        #card {
+          top: auto;
+          right: 8px;
+          bottom: 68px;
+          max-height: 38vh;
+        }
+        #ladder {
+          font-size: 13px;
+        }
+        #ladder button {
+          padding: 6px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Focusable, so the camera keys act only while it has focus (WCAG 2.1.4): Tab reaches it. -->
+    <canvas
+      id="scene"
+      tabindex="0"
+      aria-label="the world: arrow keys turn the view, F or Home frames everything"
+      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown F Home"
+    ></canvas>
+    <svg id="leaders" aria-hidden="true"></svg>
+    <div id="labels"></div>
+    <div id="chips"></div>
+    <div id="hud">
+      <!-- The ladder's step (ladder.ts), shown on a Learn step only: Portal 2's chamber sign (the number and the one new
+           idea), Human Resource Machine's goal pinned while you build, its "Success!" and elevator to the next floor
+           (the done strip and Next), Opus Magnum's solved marks (the progress bar). -->
+      <section id="ladder" hidden aria-labelledby="l-title">
+        <div class="lhead">
+          <button type="button" id="l-prev"></button>
+          <button type="button" id="l-title" aria-expanded="true" aria-controls="l-intro"></button>
+          <button type="button" id="l-next"></button>
+        </div>
+        <div id="l-dots" aria-hidden="true"></div>
+        <p id="l-task"></p>
+        <!-- A question step (ladder.ts choices): Brilliant's predict-then-check, answer chips under the task. -->
+        <fieldset id="l-choices" hidden>
+          <legend id="l-question"></legend>
+          <div id="l-options" class="row"></div>
+          <p id="l-verdict" role="status"></p>
+        </fieldset>
+        <div id="l-intro">
+          <p id="l-intro-text"></p>
+          <button type="button" id="l-intro-close">Got it</button>
+        </div>
+        <!-- Empty until the check passes: a live region that exists from the start, so the pass is spoken. -->
+        <p id="l-done" role="status"></p>
+      </section>
+      <!-- One line on a phone, cut with an ellipsis; a tap opens the card with the full text and the clock. -->
+      <button type="button" id="status" aria-controls="card"></button>
+      <!-- Read out only when the state changes, never on a counter's tick (WAI-ARIA live regions: polite, terse). -->
+      <div id="announce" class="sr" role="status" aria-live="polite"></div>
+      <div id="tick"></div>
+      <!-- The controls: a row under the status on a wide screen; on a phone one thin bar at the bottom (Google Maps,
+           Mini Metro), the rest behind its "more" menu. Icons are inline SVG, never font glyphs (Android lacks some). -->
+      <div id="bar" class="row">
+        <select id="preset" aria-label="preset"></select>
+        <button type="button" id="play" aria-label="Play"><span class="ico-slot"></span><span class="txt">Play</span></button>
+        <button type="button" id="step" aria-label="Step"><span class="ico-slot"></span><span class="txt">Step</span></button>
+        <!-- The key to the marks and colours (a map's legend). -->
+        <button type="button" id="help" aria-label="key to the marks" aria-controls="card" aria-expanded="false"></button>
+        <button type="button" id="menu" aria-label="more controls" aria-expanded="false" aria-controls="more"></button>
+        <div id="more" class="row">
+          <input id="key" aria-label="name of the next item (empty: the next number)" placeholder="next item: #" />
+          <button type="button" id="speed" aria-label="speed 1×">1×</button>
+          <span id="presses" class="row"></span>
+          <button type="button" id="reset">Reset</button>
+          <!-- Google Earth's reset-view control: one tap frames everything again. -->
+          <button type="button" id="home" aria-label="frame everything" title="frame everything"></button>
+          <!-- Beside it, the toys back where the preset put them (a drag on a toy moves it; kept per preset). -->
+          <button type="button" id="reset-layout" aria-label="reset layout" title="reset layout"></button>
+        </div>
+      </div>
+      <!-- One first-time hint, the first time something waits; gone once a card opens. After the bar, so it never
+           pushes the toolbar down (a click aimed at Play still lands on Play). -->
+      <button type="button" id="hint" hidden>tap an amber mark: why it waits</button>
+    </div>
+    <section id="card" hidden aria-labelledby="card-title">
+      <header>
+        <span id="card-title" tabindex="-1"></span>
+        <button type="button" id="card-why" title="light the links this chain walked">why</button>
+        <button type="button" id="card-switch"></button>
+        <button type="button" id="card-close" aria-label="close the card"></button>
+      </header>
+      <ol id="card-lines"></ol>
+      <div id="card-items" class="row"></div>
+    </section>
+    <details id="twin">
+      <summary>List</summary>
+      <ol id="list" aria-label="every thing, in flow order"></ol>
+    </details>
+    <script type="module" src="./items.ts"></script>
+  </body>
+</html>
