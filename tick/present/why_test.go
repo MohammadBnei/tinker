@@ -347,3 +347,26 @@ func TestTermOpensCards(t *testing.T) {
 
 
 ]
+
+// A node with no label is named by its id (present.ts labelIn). tick.Check demands a label, so the label is
+// dropped from a loaded graph.
+func TestLabelFallsBackToId(t *testing.T) {
+	r := play(t, world([]string{"Thing/state a", "Thing/state b"}, []string{"cause a b"}), 3, map[int][]tick.Wish{0: {owner("a", true)}})
+	var ns []graph.Node
+	for _, n := range r.g.Nodes() {
+		attrs := map[string]string{}
+		for k, v := range n.Attrs {
+			if !(n.ID == "a" && k == tick.AttrLabel) {
+				attrs[k] = v
+			}
+		}
+		n.Attrs = attrs
+		ns = append(ns, n)
+	}
+	g, err := graph.New(tick.Schema, ns, r.g.Edges())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, log := r.at(3)
+	eq(t, WhyCard(g, m, log, Entry{Node: "b", Tick: -1}, nil).Lines, []string{"b went on at tick 2, because of a", "a went on at tick 1: you switched it"})
+}
