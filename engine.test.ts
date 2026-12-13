@@ -1,0 +1,58 @@
+// The bridge through the real wasm (assets/tinker.wasm, imported as the page does): every preset loads and comes back
+// byte-equal, steps, and answers view and why; a refused call throws its text.
+
+import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import wasmUrl from './assets/tinker.wasm' with { type: 'file' };
+import { type Engine, engineFrom, wire } from './engine';
+import type { WorldShape } from './world';
+
+const dir = join(import.meta.dir, 'presets');
+const bytes = await Bun.file(wasmUrl).arrayBuffer();
+const presets = readdirSync(dir).filter((f) => f.endsWith('.json'));
+
+describe('the wasm bridge', () => {
+  test('there are presets', () => expect(presets.length).toBeGreaterThanOrEqual(30));
+
+  for (const f of presets) {
+    test(f, () => {
+      const text = readFileSync(join(dir, f), 'utf8');
+      const e = engineFrom(bytes);
+      const w = e.load(JSON.parse(text) as WorldShape);
+      expect(JSON.stringify(w)).toBe(text);
+      expect(JSON.stringify(e.world())).toBe(text);
+      for (let i = 0; i < 3; i++) expect(Array.isArray(e.step([]))).toBe(true);
+      expect((e.view() as { nodes: unknown[] }).nodes.length).toBeGreaterThan(0);
+      expect(e.why({ node: 'nothing' }).lines).toBeInstanceOf(Array);
+      expect(JSON.stringify(e.reset())).toBe(text);
+    });
+  }
+
+  test('a press spawns, the view and the why card answer for it', () => {
+    const e = engineFrom(bytes);
+    e.load(JSON.parse(readFileSync(join(dir, 'one-item.json'), 'utf8')));
+    e.words({ src: 'the source' });
+    const events = e.step([{ target: 'src', actor: 'you' }]);
+    expect(events.some((x) => x.t === 'spawned')).toBe(true);
+    const v = e.view('') as { tick: number; items: unknown[] };
+    expect(v.tick).toBe(1);
+    expect(v.items.length).toBe(1);
+  });
+
+  test('refusals throw their text; a non-ASCII focus passes', () => {
+    const e: Engine = engineFrom(bytes);
+    expect(() => e.view()).toThrow('no world loaded');
+    expect(() => e.load({ v: 5, nodes: [{ id: 1 }] } as unknown as WorldShape)).toThrow(/^tinker load: /);
+    e.load(JSON.parse(readFileSync(join(dir, 'one-item.json'), 'utf8')));
+    expect(() => e.step([{ target: 5 } as never])).toThrow('tinker step: target: wrong type');
+    expect(() => e.view('é')).not.toThrow();
+  });
+
+  test('the wire writer: tags and little-endian', () => {
+    expect([...wire(null)]).toEqual([0]);
+    expect([...wire([true, false])]).toEqual([5, 2, 0, 0, 0, 2, 1]);
+    expect([...wire('é')]).toEqual([4, 2, 0, 0, 0, 0xc3, 0xa9]);
+    expect([...wire({ a: 1 })].slice(0, 10)).toEqual([6, 1, 0, 0, 0, 1, 0, 0, 0, 97]);
+  });
+});
