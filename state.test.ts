@@ -252,7 +252,7 @@ describe('incarnation (R10a) and the clock bound', () => {
       .flatMap(([f, s]) => (s.events ?? []).filter((l) => l.includes(' spawned again ')).map((l) => `${f}: ${l}`));
     expect(again).toEqual([
       'fleet-loop/13-reopen.json: 20 101@2 spawned again at issue by session',
-      'services/04-held-rule-spawns-once.json: 27 auth-down@2 spawned again at src-page by ak-rule',
+      'services/04-held-rule-spawns-once.json: 27 auth-down@2 spawned again at src-page by ac-rule',
     ]);
   });
 

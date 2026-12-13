@@ -20,9 +20,18 @@ import { LADDER, LADDER_PRESETS } from './ladder';
 import { createLayoutAuthority } from './layout';
 import { createModel } from './model';
 import { type ItemDraw, type NodeState, type NodeView, present, type ViewModel, whyCard } from './present';
-import { createSpikeRenderer, type Box as MarkBox, TOKEN_SIZE } from './render';
+import { createSpikeRenderer, type Box as MarkBox, TOKEN_SIZE, TOY_CAP } from './render';
 import type { Form } from './style';
-import { GLYPH_ICON, NODE_STATE_HUE, SANDBOX_THEME, skinOf, themeFor } from './theme';
+import {
+  GLYPH_ICON,
+  NODE_STATE_HUE,
+  pausedStatus,
+  SANDBOX_THEME,
+  skinOf,
+  statusCuts,
+  steadyStatus,
+  themeFor,
+} from './theme';
 import { keyColour, ONE_X_TICK_MS } from './tokens';
 import { eventLine, OWNER, type Route, step, told, type Wish, type WorldEvent, type WorldShape } from './world';
 import { ONE_ITEM, WORLD_PRESETS } from './worlds';
@@ -99,6 +108,7 @@ syncPhone();
 function setMenu(open: boolean): void {
   menuBtn.setAttribute('aria-expanded', String(open));
   if (open && phone) twinEl.open = false; // one sheet at a time on a phone (Material bottom sheets)
+  syncCoach();
 }
 menuBtn.addEventListener('click', () => {
   const open = menuBtn.getAttribute('aria-expanded') !== 'true';
@@ -106,6 +116,7 @@ menuBtn.addEventListener('click', () => {
   setMenu(open);
 });
 twinEl.addEventListener('toggle', () => {
+  syncCoach();
   if (!twinEl.open || !phone) return;
   setMenu(false);
   if (!cardEl.hidden) closeCard();
@@ -185,10 +196,41 @@ function loadPassed(): Set<string> {
 }
 const passed = loadPassed();
 let passedRun = false; // this run's check passed (Reset clears it; the progress stays)
+/** The check held at some tick this run: Done waits for the answer too (ladder.ts choices). */
+let ranOk = false;
+/** A question step's question was answered right (no question: answered); Reset keeps it. */
+let answered = !ladderStep?.choices;
 const ladderAt = ladderStep ? LADDER.indexOf(ladderStep) : -1;
 const goPreset = (name: string): void => {
   location.search = `?preset=${encodeURIComponent(name)}`;
 };
+/**
+ * Prev and Next taps gather for NAV_MS, then load the step they add up to, once (a pager's debounce): play-test round
+ * 5 tapped Next 7 times and landed 7 steps on, not 8, as taps made during the reload were lost. While the next page
+ * loads, and until this one draws its first frame (the HTML starts them disabled), both are disabled.
+ */
+const NAV_MS = 350;
+let navBy = 0;
+let navTimer: ReturnType<typeof setTimeout> | undefined;
+/** Where the taps lead, in the title: a step, or past the last one the services example. */
+function navTitle(): void {
+  const to = ladderAt + navBy;
+  (ladderTitle.firstElementChild as HTMLElement).textContent =
+    to >= LADDER.length ? 'services · ' : `step ${to + 1} of ${LADDER.length} · `;
+}
+function navStep(by: number): void {
+  // Bounded: from the first step to one past the last (the services example), so a Prev after extra Nexts counts.
+  navBy = Math.min(LADDER.length - ladderAt, Math.max(-ladderAt, navBy + by));
+  navTitle();
+  clearTimeout(navTimer);
+  navTimer = setTimeout(() => {
+    const to = ladderAt + navBy;
+    navBy = 0;
+    if (to === ladderAt) return;
+    ladderPrev.disabled = ladderNext.disabled = true;
+    goPreset(to >= LADDER.length ? 'services' : LADDER[to].id);
+  }, NAV_MS);
+}
 /** The step's look: its number and title, the task, the done strip, the progress bar. */
 function syncLadder(): void {
   if (!ladderStep) return;
@@ -213,7 +255,17 @@ function syncLadder(): void {
   relayout();
 }
 function checkLadder(): void {
-  if (!ladderStep || passedRun || !ladderStep.check(world, log)) return;
+  if (!ladderStep || passedRun) return;
+  if (!ranOk && ladderStep.check(world, log)) {
+    ranOk = true;
+    // The run did it, the question is still open: say so (play-test round 7: step 4 read Done before any answer).
+    if (!answered) {
+      (document.getElementById('l-verdict') as HTMLElement).textContent = 'Done running it: now answer.';
+      reframe(); // the plate grew a line: the map and the labels keep clear of it
+      relayout();
+    }
+  }
+  if (!ranOk || !answered) return;
   passedRun = true;
   passed.add(ladderStep.id);
   try {
@@ -251,11 +303,11 @@ if (ladderStep) {
   ladderPrev.append(icon('prev'));
   ladderPrev.setAttribute('aria-label', before ? `previous step: ${before.title}` : 'previous step: none');
   ladderPrev.setAttribute('aria-disabled', String(!before));
-  ladderPrev.addEventListener('click', () => before && goPreset(before.id));
+  ladderPrev.addEventListener('click', () => (before || navBy > 0) && navStep(-1));
   ladderNext.append(icon('next'));
   // The last step leads out of the ladder to the services example (free play after the tutorial).
   ladderNext.setAttribute('aria-label', after ? `next step: ${after.title}` : 'next: the services example');
-  ladderNext.addEventListener('click', () => goPreset(after ? after.id : 'services'));
+  ladderNext.addEventListener('click', () => navStep(1));
   ladderTitle.addEventListener('click', () => setIntro(ladderTitle.getAttribute('aria-expanded') !== 'true'));
   document.getElementById('l-intro-close')?.addEventListener('click', () => {
     ladderTitle.focus({ preventScroll: true });
@@ -263,6 +315,16 @@ if (ladderStep) {
   });
   syncLadder();
   if (ladderStep.choices) askChoices(ladderStep.choices);
+  // Back to this page from the back/forward cache: the page is as it was left, mid-navigation (Prev and Next disabled,
+  // the title on the step the taps led to). It is this step again.
+  addEventListener('pageshow', (e: PageTransitionEvent) => {
+    if (!e.persisted) return;
+    clearTimeout(navTimer);
+    navBy = 0;
+    navTitle();
+    ladderPrev.disabled = ladderNext.disabled = false;
+    syncLadder();
+  });
 }
 /**
  * A question step (ladder.ts choices): the question under the task and its answers as chips, Brilliant's
@@ -289,12 +351,14 @@ function askChoices(c: NonNullable<(typeof LADDER)[number]['choices']>): void {
         const ok = document.createElement('span');
         ok.className = 'ok';
         ok.textContent = 'Right.';
-        verdict.replaceChildren(ok, document.createTextNode(' Run it to see it happen.'));
+        verdict.replaceChildren(ok, document.createTextNode(ranOk ? '' : ' Run it to see it happen.'));
+        answered = true;
+        checkLadder();
       } else {
         // A wrong one tried: a plain button, dimmed and disabled (it is no toggle, so no aria-pressed).
         b.dataset.tried = '1';
         b.setAttribute('aria-disabled', 'true');
-        verdict.textContent = `Not ${o}. Try another, or run it and count the ticks.`;
+        verdict.textContent = `Not ${o}. Try another, or run it and watch.`;
       }
       reframe(); // the plate grew a line: the map and the labels keep clear of it
       relayout();
@@ -398,6 +462,70 @@ function reframe(): void {
 }
 view.setMode('build');
 view.frameAll();
+/**
+ * Play's one-time pointer (Material Design's feature discovery: after the viewer's first related action, the control
+ * pulses and one short line says what it does; shown once, gone for good once used). Play-test round 5: "start" moved
+ * one tick and froze, and nothing said Play (an unlabelled ▶ on a phone) runs the clock. The paused press keeps its
+ * batching (act); the pointer comes after its tick lands. Per viewer: no storage just shows it again.
+ */
+const COACH_KEY = 'tinker.hint.play';
+const COACH_TEXT = 'Play runs the clock';
+const coachEl = document.getElementById('coach') as HTMLElement;
+const coachGo = document.getElementById('coach-go') as HTMLButtonElement;
+coachGo.append(icon('▶'), ` ${COACH_TEXT}`);
+coachGo.addEventListener('click', () => playBtn.click()); // Play's click dismisses it (coachPlay(false))
+document.getElementById('coach-close')?.append(icon('close'));
+document.getElementById('coach-close')?.addEventListener('click', () => coachPlay(false));
+let coachSeen = false;
+try {
+  coachSeen = localStorage.getItem(COACH_KEY) === '1';
+} catch {}
+/** Shown (until Play, its × or Escape); drawn only while no sheet is open (syncCoach). */
+let coachOn = false;
+function coachPlay(on: boolean): void {
+  if (on) {
+    if (coachSeen || playing || coachOn) return;
+    coachOn = true;
+    announceEl.textContent = `Tip: ${COACH_TEXT}.`; // said once: it never comes back once seen
+  } else {
+    coachOn = false;
+    if (!coachSeen) {
+      coachSeen = true;
+      try {
+        localStorage.setItem(COACH_KEY, '1');
+      } catch {}
+    }
+  }
+  syncCoach();
+}
+/** The bubble hides under an open sheet (the menu, the card, the list): it never stands over one. */
+function syncCoach(): void {
+  playBtn.classList.toggle('coach', coachOn);
+  const hide = !coachOn || menuBtn.getAttribute('aria-expanded') === 'true' || !cardEl.hidden || twinEl.open;
+  if (hide === coachEl.hidden) return;
+  coachEl.hidden = hide;
+  placeCoach();
+  relayout(); // the labels keep clear of it
+}
+/**
+ * The pointer stands over the dock on a phone (its bar is at the bottom; never over "start", the press just made),
+ * under Play on a wide screen; its tip is over Play, which pulses.
+ */
+function placeCoach(): void {
+  if (coachEl.hidden) return;
+  const r = playBtn.getBoundingClientRect();
+  const left = Math.min(Math.max(8, r.left + r.width / 2 - 24), innerWidth - 8 - coachEl.offsetWidth);
+  coachEl.style.left = `${left}px`;
+  coachEl.style.setProperty('--tip', `${r.left + r.width / 2 - left}px`);
+  coachEl.style.top = phone ? '' : `${r.bottom + 10}px`;
+  const dockTop = Math.min(
+    r.top,
+    ...[...pressesEl.children].map((el) => el.getBoundingClientRect()).flatMap((b) => (b.height ? [b.top] : [])),
+  );
+  coachEl.style.bottom = phone ? `${innerHeight - dockTop + 10}px` : '';
+  coachEl.classList.toggle('below', !phone);
+  coachEl.classList.toggle('free', phone && dockTop < r.top); // a dock row between: no tip, which would point at it
+}
 addEventListener('resize', () => {
   view.resize();
   relayout();
@@ -440,7 +568,24 @@ type Label = {
   aww: number;
   awh: number;
   tiny: boolean;
-  slot?: { x: number; y: number; w: number; h: number; wrap: boolean; short: boolean; far: boolean; abbr: boolean };
+  /** A gate: its name and count are what the lesson reads, so a far slot still shows it (as a switch's). */
+  gate: boolean;
+  /** What the sizes were measured for (the widest parts, full and abbreviated, the classes, the phone form). */
+  mkey?: string;
+  slot?: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    wrap: boolean;
+    short: boolean;
+    far: boolean;
+    abbr: boolean;
+    /** A plate's name on its pin (under its plate): no leader, and it never glides. */
+    pin?: boolean;
+  };
+  /** The near ring spot its slot came from (layoutLabels): tried first at the next layout, so a small orbit keeps it. */
+  ring?: { deg: number; gap: number; wrap: boolean; abbr: boolean; short: boolean; clean: boolean };
 };
 const labels = new Map<string, Label>(
   vm.nodes.map((n) => {
@@ -476,6 +621,7 @@ const labels = new Map<string, Label>(
       aww: 0,
       awh: 0,
       tiny: false,
+      gate: n.need !== undefined,
     };
     el.addEventListener('pointerenter', () => {
       rec.hot = true;
@@ -499,6 +645,11 @@ function flip(id: string): void {
     act();
   }
 }
+/** A step whose lesson says "press start, then watch" (ladder.ts LadderStep.watch): data, never read off the prose. */
+const watchStep = ladderStep?.watch === true;
+let autoPlayed = false;
+/** The next press runs the clock (act's first branch): the tick line's cue reads this same test, so they agree. */
+const pressPlays = (): boolean => !playing && watchStep && !autoPlayed;
 /** How long a paused turn stays open for more moves after the last one (ms). */
 const BATCH_MS = 600;
 let batch: ReturnType<typeof setTimeout> | undefined;
@@ -510,10 +661,22 @@ let batch: ReturnType<typeof setTimeout> | undefined;
  * switch's dashed label) until the tick lands it; nothing moves meanwhile, so reduced motion changes nothing here.
  */
 function act(): void {
+  if (pressPlays()) {
+    // The lesson says "press start, then watch": its first press runs the clock (Opus Magnum's run button), so the
+    // words and the page agree. Once per run (Reset brings it back); every other step keeps the paused turn.
+    autoPlayed = true;
+    coachPlay(false); // the clock already runs: the Play tip has nothing left to teach
+    setPlaying(true);
+    announceEl.textContent = 'Playing'; // the switch is said, not silent (after show(), which speaks the status)
+    return;
+  }
   show();
   if (playing) return;
   clearTimeout(batch);
-  batch = setTimeout(stepOnce, BATCH_MS);
+  batch = setTimeout(() => {
+    stepOnce();
+    coachPlay(true); // the first paused press took one tick: Play is what runs the clock on
+  }, BATCH_MS);
 }
 
 /**
@@ -773,54 +936,47 @@ function advance(): void {
 }
 
 /**
- * The status line in its two phone lines, cut per sentence, never across two (round 3: a cut that joined two
- * sentences read as a false one). Its sentences are present.ts statusText's parts, joined by `; ` or ` · `: the first ones that
- * fit stay whole, then how many more. When the first alone does not fit, it keeps its first two words (the item and
- * its verb) and its end (the answer, "… is off"), and drops words between them, inside that sentence only.
+ * The status line in its two phone lines: the first of theme.ts statusCuts that fits (sentences whole, never a cut
+ * across two; `+N more` counts the hidden sentences only, never a fact: play-test round 5). The full line is the
+ * button's name, and a tap opens it.
  */
 function fitStatus(text: string): void {
   statusEl.setAttribute('aria-label', text);
-  setText(statusEl, text);
   const over = (): boolean => statusEl.scrollHeight > statusEl.clientHeight + 1;
-  if (!phone || !over()) return;
-  // present.ts joins its sentences by `; ` and groups by ` · `, and may put a `+N more` anywhere: each sentence keeps
-  // the join before it, and every `+N more` is counted, wherever it stands.
-  const bits = text.split(/(; | · )/);
-  const parts: string[] = [];
-  let extra = 0;
-  for (let i = 0; i < bits.length; i += 2) {
-    const hidden = bits[i].match(/^\+(\d+) more$/);
-    if (hidden) extra += Number(hidden[1]);
-    else parts.push(parts.length ? `${bits[i - 1]}${bits[i]}` : bits[i]);
-  }
-  const more = (k: number): string => (k < parts.length || extra ? `; +${parts.length - k + extra} more` : '');
-  for (let k = parts.length - 1; k >= 1; k--) {
-    setText(statusEl, `${parts.slice(0, k).join('')}${more(k)}`);
-    if (!over()) return;
-  }
-  if (!parts.length) return;
-  const words = parts[0].split(' ');
-  for (let k = words.length - 3; k > 0; k--) {
-    setText(statusEl, `${words.slice(0, 2).join(' ')} … ${words.slice(-k).join(' ')}${more(1)}`);
+  for (const cut of phone ? statusCuts(text) : [text]) {
+    setText(statusEl, cut);
     if (!over()) return;
   }
 }
 
+/**
+ * Paused after the clock has run: nothing moves, so the headline never says "moving" (play-test round 7: step 2 stood
+ * still at tick 1 under "#1 moving start → B"). It opens with "paused", as Factorio's and Mini Metro's paused banner,
+ * and an item between two marks is "between" them.
+ */
+const isPaused = (): boolean => !playing && world.tick > 0;
+const headline = (): string => (isPaused() ? pausedStatus(vm.status) : vm.status);
 let spoken = '';
 function show(): void {
   vm = present(world, log, { frac, focus, words: WORDS });
   buildStacks();
-  if (statusEl.dataset.text !== `${vm.status}|${phone}`) {
-    statusEl.dataset.text = `${vm.status}|${phone}`;
-    fitStatus(vm.status);
+  const status = headline();
+  if (statusEl.dataset.text !== `${status}|${phone}`) {
+    statusEl.dataset.text = `${status}|${phone}`;
+    fitStatus(status);
   }
   // The live region speaks when the state changes, not when a counter ticks ("6 of 30 ticks" -> "7 of 30"); a
-  // refusal said again on a later tick is a new event, so the latest refusal's tick is part of what is spoken.
+  // refusal said again on a later tick is a new event, so the latest refusal's tick is part of what is spoken. It
+  // holds the status without its running count ("counting to 30"): play-test round 5 read its copy, kept from the
+  // state's first tick, as a second status that disagreed ("1 of 30" beside "10 of 30"). One source, the view
+  // model's status; the count is the visible line's alone. Only a running count (present.ts: "(3 of 6)", "3 of 6
+  // ticks"), never a label's own words (play-test round 6: "quorum: 2 of 3 online" read "counting to 3 online").
   const refusedAt = log.findLast((e) => e.t === 'refused')?.tick ?? -1;
-  const said = `${vm.status.replace(/\d+ of \d+/g, '#')}\u0000${refusedAt}`;
+  const steady = steadyStatus(status);
+  const said = `${steady}\u0000${refusedAt}`;
   if (said !== spoken) {
     spoken = said;
-    announceEl.textContent = vm.status;
+    announceEl.textContent = steady;
   }
   // A press or a switch lands at the next tick; say so, and name the item it acts on, so a press while paused
   // does not look ignored.
@@ -840,9 +996,15 @@ function show(): void {
   const secs = world.tick * world.tickSeconds;
   const clock = secs >= 60 ? `${Math.floor(secs / 60)} min${secs % 60 ? ` ${secs % 60} s` : ''}` : `${secs} s`;
   const pace = `1 tick = ${world.tickSeconds} s${speed > 1 ? ` · ${speed}×` : ''}`;
-  tickEl.textContent = phone
-    ? `tick ${world.tick} · ${clock} · ${world.tickSeconds} s a tick${speed > 1 ? ` · ${speed}×` : ''}${wishes.length ? ` · ${wishes.length} next tick` : ''}`
-    : `tick ${world.tick} (${clock}) · ${pace}${queued.join('')}`;
+  // Paused (the headline says so): what the next press does, from act's own branch, first. On a watch step it runs
+  // the clock; else it takes one tick and stops again (the paused turn).
+  const cue = isPaused() ? (pressPlays() ? 'next press plays · ' : 'next press steps once · ') : '';
+  tickEl.textContent = `${cue}${
+    phone
+      ? `tick ${world.tick} · ${clock} · ${world.tickSeconds} s a tick${speed > 1 ? ` · ${speed}×` : ''}${wishes.length ? ` · ${wishes.length} next tick` : ''}`
+      : `tick ${world.tick} (${clock}) · ${pace}${queued.join('')}`
+  }`;
+  tickEl.classList.toggle('paused', isPaused());
   // A change that waits for the next tick while paused: Step glows, it is the one control that lands it.
   stepBtn.classList.toggle('nudge', wishes.length > 0 && !playing);
   const turnNow = new Set<string>();
@@ -894,7 +1056,9 @@ function show(): void {
     // A switch's state is its word at once (iOS Settings' row); until the next tick lands it, it is dashed and carries
     // the Step glyph (the control that lands it). A fact's word is its state's: held is on.
     const toggle = n.switch ? ((q?.set ?? n.switch.on) ? 'on' : 'off') : '';
-    const st = toggle || (FACTS.has(n.id) ? (n.state === 'held' ? 'on' : 'off') : '');
+    // A clock is off between its pulses by design: its label says when it pulses (count), never OFF (round 7: the
+    // Watchdog, "always firing", read OFF).
+    const st = toggle || (FACTS.has(n.id) ? (n.state === 'held' ? 'on' : n.pulse ? '' : 'off') : '');
     const parts = labelParts(n, false, phone && (l.slot?.abbr ?? true));
     const text = `${parts.glyph}|${parts.name}|${parts.count}|${parts.fold}|${toggle}|${st}|${q ? 1 : 0}|${phone}`;
     if (l.text === text) continue;
@@ -924,12 +1088,73 @@ function show(): void {
     hintEl.hidden = hide;
     relayout(); // the labels keep clear of the hint
   }
+  syncCoach(); // the card may have opened or closed
 }
 
 /** Each node's state and count at the start: a node that still reads so, idle, is quiet on a phone. */
 const startLook = new Map(
   present(start, [], { frac: 0, words: WORDS }).nodes.map((n) => [n.id, `${n.state}|${n.count ?? ''}`]),
 );
+/**
+ * Each machine's plate (play-test round 5: on a phone a machine read as three loose objects, toy, timers and switch,
+ * and its place had no name). A room (a place with a capacity) takes the told nodes its flows read (their guard
+ * terms), then, in turn, what causes them, and its side slots (as the fold's); a node two rooms would take (a quorum)
+ * belongs to neither, and nothing is reached through it. render.ts draws the group on one plate; the room's label is
+ * the plate's one name, pinned under it. The projector's reading of the graph only: the world is never changed.
+ */
+const plateGroups = (() => {
+  const flows = world.links.filter((l) => l.kind === 'flow');
+  const rooms = world.nodes.filter((n) => n.params?.capacity !== undefined).map((n) => n.id);
+  const roomSet = new Set(rooms);
+  const taken = new Map<string, string>(); // node -> its room
+  const shared = new Set<string>();
+  const tells = new Set(world.nodes.filter(told).map((n) => n.id));
+  let front = new Map(
+    rooms.map((r) => [
+      r,
+      new Set(
+        flows.filter((l) => l.a === r || l.b === r).flatMap((l) => (l.when ?? []).map((t) => t.replace(/^!/, ''))),
+      ),
+    ]),
+  );
+  while ([...front.values()].some((f) => f.size)) {
+    const claims = new Map<string, number>();
+    for (const f of front.values()) for (const id of f) claims.set(id, (claims.get(id) ?? 0) + 1);
+    const next = new Map<string, Set<string>>();
+    for (const [room, f] of front) {
+      const add = new Set<string>();
+      for (const id of f) {
+        if (taken.has(id) || shared.has(id) || roomSet.has(id) || !tells.has(id)) continue;
+        if ((claims.get(id) ?? 0) > 1) shared.add(id);
+        else {
+          taken.set(id, room);
+          for (const l of world.links) if (l.kind === 'cause' && l.b === id) add.add(l.a);
+        }
+      }
+      next.set(room, add);
+    }
+    front = next;
+  }
+  const groups = new Map<string, string[]>();
+  for (const room of rooms) {
+    const slots = flows
+      .filter((l) => l.a === room)
+      .map((l) => l.b)
+      .filter(
+        (b) =>
+          !roomSet.has(b) &&
+          flows.some((l) => l.a === b && l.b === room) &&
+          flows.every((l) => (l.a !== b && l.b !== b) || l.a === room || l.b === room),
+      );
+    const parts = [...[...taken].flatMap(([id, r]) => (r === room ? [id] : [])), ...slots];
+    if (parts.length) groups.set(room, [room, ...parts]);
+  }
+  return groups;
+})();
+const plateOf = new Map([...plateGroups.keys()].map((room, i) => [room, i]));
+/** Each plate member's room (its plate's name). */
+const plateRoom = new Map([...plateGroups].flatMap(([room, ids]) => ids.map((id) => [id, room] as const)));
+view.setGroups([...plateGroups.values()]);
 /**
  * The phone's fold (round 3: the full cluster was unreadable on a phone). Each room (a place with a capacity: a
  * machine) takes in the parts that serve it alone: the timers its out-flows wait for (and the timers that feed them),
@@ -961,13 +1186,19 @@ for (const room of world.nodes.length > FOLD_MIN_NODES
         flows.every((l) => (l.a !== b && l.b !== b) || l.a === room.id || l.b === room.id),
     );
   // A folded part's links are drawn nowhere: a part linked to a node outside its group (a timer another node drives,
-  // or one that drives another) stays out, and so, in turn, does a part linked only through it.
+  // or one that drives another) stays out, and so, in turn, does a part linked only through it. Its room's plate is
+  // its group too (play-test round 7: the timers its own switch drives never folded, and a phone's machine showed
+  // three toys in a row, read as three pods beside "1/3"): a link to the plate's switch stays on the plate. A cause
+  // into a part from outside (the quorum a NotReady timer reads) is only not drawn while folded: the part drives
+  // nothing outside, so nothing outside loses a link it shows.
   let parts = [...timers, ...slots];
   for (let n = -1; n !== parts.length; ) {
     n = parts.length;
-    const group = new Set([room.id, ...parts]);
+    const group = new Set([room.id, ...parts, ...(plateGroups.get(room.id) ?? [])]);
     parts = parts.filter((p) =>
-      world.links.every((l) => (l.a !== p && l.b !== p) || (group.has(l.a) && group.has(l.b))),
+      world.links.every(
+        (l) => (l.a !== p && l.b !== p) || (group.has(l.a) && group.has(l.b)) || (l.kind === 'cause' && l.b === p),
+      ),
     );
   }
   if (parts.length) foldGroups.set(room.id, parts);
@@ -1099,7 +1330,12 @@ function labelParts(
           ? '⧗'
           : glyphOf(n.state).trim(),
     name: (abbr ? (SHORT.get(n.id) ?? n.label) : n.label).replace(/ (s|min)\)/g, ' $1)'), // `(50 s)` never breaks
-    count: n.switch ? '' : [widest ? most : n.count, n.need].filter(Boolean).join(' '),
+    count: n.switch
+      ? ''
+      : n.pulse
+        ? // Its next tick, laid out a digit wider: the label never grows as the clock runs on.
+          `pulses every ${n.pulse.every}, next at ${widest ? `${n.pulse.next}9` : n.pulse.next}`
+        : [widest ? most : n.count, n.need].filter(Boolean).join(' '),
     // The fold's badge: laid out for even while open (a phone), so a fold never moves the label.
     fold: phone && (widest || foldedRooms.has(n.id)) ? (foldGroups.get(n.id)?.length ?? 0) : 0,
   };
@@ -1140,9 +1376,10 @@ function fillLabel(
     const b = document.createElement('span');
     b.className = 'fold';
     b.setAttribute('role', 'img');
-    b.setAttribute('aria-label', `${fold} part${fold === 1 ? '' : 's'} folded`);
+    b.setAttribute('aria-label', `${fold} part${fold === 1 ? '' : 's'} and their links folded`);
     b.append(icon('⧉'), String(fold));
-    l.el.append(b);
+    // A space apart from the count (play-test round 5 read "node-3 1/31": the count and the badge as one number).
+    l.el.append(' ', b);
   }
   l.el.className = `label ${state}${toggle ? ' switch' : ''}${queued ? ' pending' : ''}${l.urgent ? ' urgent' : ''}${
     l.sel ? ' sel' : ''
@@ -1155,7 +1392,8 @@ function fillLabel(
  */
 function placeSlot(l: Label): void {
   const s = l.slot;
-  l.el.hidden = !s || (s.short && !l.tiny) || (s.far && !l.urgent && !l.sel && !l.el.classList.contains('switch'));
+  l.el.hidden =
+    !s || (s.short && !l.tiny) || (s.far && !l.urgent && !l.sel && !l.el.classList.contains('switch') && !l.gate);
   if (l.el.hidden) l.cur = undefined; // it appears at its slot, never glides in from where it was
   if (!s) return;
   l.el.classList.toggle('wrap', s.wrap);
@@ -1232,6 +1470,7 @@ document.addEventListener('keydown', (e) => {
     setMenu(false);
     menuBtn.focus({ preventScroll: true });
   } else if (e.key === 'Escape' && !cardEl.hidden) closeCard();
+  else if (e.key === 'Escape' && !coachEl.hidden) coachPlay(false);
   else if (e.key === 'Escape' && ladderStep && !ladderIntro.hidden) {
     ladderTitle.focus({ preventScroll: true }); // first: focus inside the intro would be lost when it hides
     setIntro(false);
@@ -1268,8 +1507,19 @@ statusEl.addEventListener('click', () => {
   });
 });
 // "?": the key to the marks and colours, once, in the card (a map's legend; Mini Metro's first-run key).
-document.getElementById('help')?.addEventListener('click', () =>
+const helpBtn = document.getElementById('help') as HTMLButtonElement;
+// A bar too narrow for every control (a 320 px phone) sends the key into the "more" sheet, as Android's app bar sends
+// the actions that do not fit to its overflow menu; the clock's controls stay in the bar.
+const narrowMq = matchMedia('(max-width: 379px)');
+const syncNarrow = (): void => {
+  if (narrowMq.matches) document.getElementById('more')?.prepend(helpBtn);
+  else menuBtn.before(helpBtn);
+};
+syncNarrow();
+narrowMq.addEventListener('change', syncNarrow);
+helpBtn.addEventListener('click', () =>
   choose(() => {
+    if (menuBtn.getAttribute('aria-expanded') === 'true') setMenu(false); // from the sheet: the card takes its place
     legendCard = !legendCard;
     statusCard = false;
     focus = undefined;
@@ -1311,6 +1561,16 @@ function timerCard(id: string): { lines: string[]; links: string[] } | undefined
   return { lines: [head, ...why.lines], links: why.links };
 }
 
+/**
+ * A gate's inputs (present.ts NodeView.inputs, for the key its count reads): each by its name and whether it reads
+ * true now (a NOT input reads true while its node does not hold), and their links, which "why" lights.
+ */
+function inputsOf(n: NodeView): { words: string; links: string[] } {
+  const ins = n.inputs ?? [];
+  const words = ins.map((i) => `${i.not ? 'not ' : ''}${i.label} (${i.on !== i.not ? 'true' : 'false'})`);
+  return { words: words.join(', '), links: ins.map((i) => i.link) };
+}
+
 function showCard(): void {
   const node = picked ? vm.nodes.find((n) => n.id === picked) : undefined;
   const item = vm.items.find(isFocused);
@@ -1330,7 +1590,7 @@ function showCard(): void {
     cardLinks = [];
   } else if (statusCard) {
     title = 'now';
-    lines = [vm.status, tickEl.textContent ?? ''];
+    lines = [headline(), tickEl.textContent ?? ''];
     cardLinks = [];
   } else if (item && focus) {
     const why = whyCard(world, log, focus, WORDS);
@@ -1351,9 +1611,13 @@ function showCard(): void {
     title = n.label;
     const parts = n.detail.split(', ');
     if (stacks.has(n.id)) parts[0] = parts[0].replace(/\s*#\S+/g, '');
-    const detail = parts.filter(Boolean).join(', ');
-    lines = [detail, exitWords(n.id)].filter(Boolean);
-    cardLinks = [];
+    const ins = n.inputs ? inputsOf(n) : undefined;
+    // The detail keeps present.ts' "k of n (needs m)" (the count's one source); the inputs line names each input.
+    const detail = parts.join(', ');
+    lines = [detail, ins && `needs ${n.needs} of: ${ins.words}`, exitWords(n.id)].filter((x): x is string =>
+      Boolean(x),
+    );
+    cardLinks = ins?.links ?? []; // "why" lights its input links (Unreal Blueprint: a chosen node's wires glow)
   }
   setText(cardTitle, title);
   cardLines.classList.toggle('legend', legendCard);
@@ -1404,28 +1668,48 @@ function showCard(): void {
 // Speed (RimWorld's 1× / 2× / 3×, Cities: Skylines' three speeds): a tick a second, four, or sixteen; each tap the next,
 // then back to 1× (round 3: two taps of a 1× / 4× toggle read as "it does not change"; the cluster's 35-tick wait
 // needs the fast one).
+// Kept per viewer across free-play presets and visits (play-test round 6: steps 20-22 dragged at 1×), but every ladder
+// step starts at 1×: a teaching step is paced for reading, and a saved 16× ran ladder-1's lesson past unseen. A stored
+// value is untrusted (only a known speed), and no storage plays at 1×.
 const SPEEDS = [1, 4, 16];
+const SPEED_KEY = 'tinker.speed';
 let speed = 1;
+try {
+  const v = Number(localStorage.getItem(SPEED_KEY));
+  if (!ladderStep && SPEEDS.includes(v)) speed = v;
+} catch {}
 const speedBtn = document.getElementById('speed') as HTMLButtonElement;
+const syncSpeed = (): void => {
+  speedBtn.textContent = `${speed}×`;
+  speedBtn.setAttribute('aria-label', `speed ${speed}×`);
+};
+syncSpeed();
 speedBtn.addEventListener('click', () => {
   const tickMs = ONE_X_TICK_MS / speed;
   const into = playing ? (performance.now() - lastTickAt) / tickMs : 0;
   speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-  speedBtn.textContent = `${speed}×`;
-  speedBtn.setAttribute('aria-label', `speed ${speed}×`);
+  syncSpeed();
+  hideRestored();
+  try {
+    if (!ladderStep) localStorage.setItem(SPEED_KEY, String(speed)); // a step's speed is that step's only
+  } catch {}
   lastTickAt = performance.now() - into * (ONE_X_TICK_MS / speed);
   show();
 });
 playBtn.addEventListener('click', () => {
+  coachPlay(false);
+  setPlaying(!playing);
+});
+function setPlaying(on: boolean): void {
   clearTimeout(batch); // playing, the queued moves land at the next tick
-  playing = !playing;
+  playing = on;
   const word = playing ? 'Pause' : 'Play';
   playBtn.setAttribute('aria-label', word);
   (playBtn.querySelector('.txt') as HTMLElement).textContent = word;
   playBtn.querySelector('.ico')?.replaceWith(icon(playing ? 'pause' : '▶'));
   lastTickAt = performance.now() - frac * (ONE_X_TICK_MS / speed);
   show();
-});
+}
 function stepOnce(): void {
   clearTimeout(batch); // Step closes a paused turn at once
   frac = 0;
@@ -1448,6 +1732,14 @@ document.getElementById('reset')?.addEventListener('click', () => {
   stepAt = -Infinity;
   lastTickAt = performance.now();
   passedRun = false; // the run's pass, not the progress
+  ranOk = false;
+  autoPlayed = false;
+  if (!answered) {
+    // The run's verdict ("Done running it") goes with the run; an answer's stays.
+    (document.getElementById('l-verdict') as HTMLElement).textContent = '';
+    reframe();
+    relayout();
+  }
   syncLadder();
   show();
 });
@@ -1456,6 +1748,7 @@ document.getElementById('reset')?.addEventListener('click', () => {
 // per preset; one that starts off the marks orbits the camera, as before. Captured before OrbitControls sees it.
 let downAt = { x: 0, y: 0 };
 let drag: { id: string; dx: number; dz: number; moved: boolean } | undefined;
+let dragDirty = false;
 const GRAB_PX = 14; // a thin toy (a person) is still grabbed near its feet; further off, the drag orbits
 canvas.addEventListener(
   'pointerdown',
@@ -1467,6 +1760,10 @@ canvas.addEventListener(
     if (!id || !g) return;
     const p = layout.position(id);
     drag = { id, dx: p.x - g.x, dz: p.z - g.z, moved: false };
+    dragIds.clear();
+    dragIds.add(id);
+    const room = plateRoom.get(id);
+    if (room) dragIds.add(room); // its plate moves too, and the plate's name with it
     e.stopImmediatePropagation();
     canvas.setPointerCapture(e.pointerId);
   },
@@ -1480,12 +1777,17 @@ canvas.addEventListener('pointermove', (e) => {
   const at = clampPlace({ x: g.x + drag.dx, z: g.z + drag.dz });
   layout.place(drag.id, at);
   moved[drag.id] = at;
-  view.moveMark(drag.id); // its links and its timer arc follow, in place; the labels wait for the drop
+  view.moveMark(drag.id); // its links and its timer arc follow, in place
+  // And its label (play-test round 5: "node-1 3/3" stayed behind while dragged), alone: the rest stay put until
+  // the drop lays them all out again (endDrag).
+  dragDirty = true;
 });
 function endDrag(): void {
+  dragDirty = false;
   if (drag?.moved) {
+    hideRestored();
     storeLayout();
-    relayout(); // the labels and their leaders, once, at the drop
+    relayout();
   }
   drag = undefined;
 }
@@ -1500,13 +1802,42 @@ function storeLayout(): void {
   }
 }
 // Reset layout, beside reset view: every mark back where the preset put it.
-document.getElementById('reset-layout')?.addEventListener('click', () => {
+function resetLayout(): void {
   for (const id of Object.keys(moved)) delete moved[id];
   storeLayout();
   for (const n of world.nodes) layout.place(n.id, { x: n.x, z: n.z });
   view.refresh();
   relayout();
-});
+}
+document.getElementById('reset-layout')?.addEventListener('click', resetLayout);
+/**
+ * A saved layout or speed was applied: one small notice says so, with its undo, once per load (play-test round 7: a
+ * dragged bench and 16× carried into later visits with no word; Figma's "layout changed · reset" toast). It goes on
+ * its own after RESTORED_MS, at its reset, or at the first drag or speed change.
+ */
+const RESTORED_MS = 8000;
+const restoredEl = document.getElementById('restored') as HTMLElement;
+function hideRestored(): void {
+  if (restoredEl.hidden) return;
+  restoredEl.hidden = true;
+  relayout(); // the labels may take its room back
+}
+{
+  const what = [Object.keys(moved).length ? 'layout' : '', speed > 1 ? `${speed}×` : ''].filter(Boolean);
+  if (what.length) {
+    (document.getElementById('restored-text') as HTMLElement).textContent = `${what.join(' and ')} restored ·`;
+    restoredEl.hidden = false;
+    setTimeout(hideRestored, RESTORED_MS);
+    document.getElementById('restored-reset')?.addEventListener('click', () => {
+      resetLayout();
+      if (speed > 1) {
+        speed = SPEEDS[SPEEDS.length - 1];
+        speedBtn.click(); // past the last speed: back to 1×, stored as such
+      }
+      hideRestored();
+    });
+  }
+}
 const TAP_PX = 22; // a finger's reach round a token or a mark (Material's 48 dp target, about half of it)
 canvas.addEventListener('click', (e) => {
   if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return;
@@ -1539,8 +1870,13 @@ const NEAR_PX = 14; // a label fades when a token is this close to it: the token
 type Box = { x: number; y: number; w: number; h: number };
 const PAD = 3; // px kept between two labels
 const EDGE = 4; // px a label keeps from the window's sides
+const CLAMP_PX = 24; // px the window's edge may push a label off its spot before the spot is refused
 const GAP_X = 12; // px kept between two labels side by side, so two never read as one line
-type Slot = Box & { wrap: boolean; short: boolean; far: boolean; abbr: boolean };
+/** px a label stands nearer its own mark than any other (layoutLabels ownNearest). */
+const NEAREST_PX = 4;
+/** px a far label's centre keeps from every other mark. */
+const FAR_CLEAR_PX = 28;
+type Slot = Box & { wrap: boolean; short: boolean; far: boolean; abbr: boolean; pin?: boolean };
 /** Directions a label tries round its mark, in order (degrees, screen y down): beside, above, then the diagonals. */
 const ANGLES = [0, 180, -90, -35, -145, 35, 145, -65, -115, 65, 115, 90];
 /** Gaps (px) from the mark's edge, nearest first: the leader's length. */
@@ -1575,12 +1911,20 @@ function leastCovering<T extends [Box, ...unknown[]]>(tries: T[], hard: Box[]): 
  * the spot that covers the least. Tokens and chips move, so they are not laid out round: a label a token comes near
  * fades (loop). The camera moves it: it glides to its new slot (loop), at once under reduced motion.
  */
-function layoutLabels(): void {
+/** The labels a drag re-places: the dragged mark's, and its plate's name. */
+const dragIds = new Set<string>();
+/** The HUD's boxes and the dock's top at the last full layout: a drag's partial layout reads them. */
+let hudBoxes: Box[] = [];
+let dockTopAt = Number.POSITIVE_INFINITY;
+/** How far a plate's name may be nudged off its pin (px, down first: away from its plate), before the ring search. */
+const PLATE_NUDGE = [0, 8, 16, 28, 42, -8, -16];
+function layoutLabels(only?: ReadonlySet<string>): void {
   // screenOf is a mark's top; its radius on screen is its world radius (about 1) over its depth, times the focal.
   const focal = innerHeight / (2 * Math.tan((view.camera.fov * Math.PI) / 360));
   const hard: Box[] = [];
   const chipRoom: Box[] = []; // a label goes here only when nothing else is free: a chip may come over it
   const at = new Map<string, { x: number; y: number; r: number; bottom: number; arc: number }>();
+  const anchors: { id: string; b: Box }[] = []; // every drawn mark and timer arc, by node
   for (const id of labels.keys()) {
     // The mark as drawn (render.ts markBox: its toy at the scale frame() gives it, else its form).
     const m = view.markBox(id);
@@ -1594,34 +1938,108 @@ function layoutLabels(): void {
     const bottom = arc ? m.y + m.h / 2 + 0.85 * arc : m.y + m.h;
     at.set(id, { x: p.x, y: m.y + m.h / 2 - r, r, bottom, arc });
     hard.push({ x: m.x, y: m.y, w: m.w, h: m.h });
-    // Where items rest, their chips stand over the mark (loop): that room is the chips', kept even while empty.
+    anchors.push({ id, b: { x: m.x, y: m.y, w: m.w, h: m.h } });
+    // Where items rest, their chips stand beside the mark, past its tokens (loop): that room is the chips', kept even
+    // while empty.
     if (resting.has(id)) {
-      // The chips stand over the stack's tokens (loop): two tokens' height, then the chips.
-      const h = stackChips() * (CHIP_H + PAD) + 4 * tokenHalfPx(m.depth);
-      chipRoom.push({ x: p.x - CHIP_W / 2, y: p.y - PAD - h, w: CHIP_W, h });
+      const w = chipColW(id) + 4 * tokenHalfPx(m.depth);
+      chipRoom.push({
+        x: chipsLeft(m.x + m.w, w) ? m.x - w : m.x + m.w, // the side the frame loop puts them
+        y: m.y + m.h / 2 - CHIP_H / 2,
+        w,
+        h: stackChips() * (CHIP_H + PAD),
+      });
     }
-    if (arc) hard.push({ x: p.x - arc, y: bottom - 1.7 * arc, w: 2 * arc, h: 1.7 * arc });
+    if (arc) {
+      const b = { x: p.x - arc, y: bottom - 1.7 * arc, w: 2 * arc, h: 1.7 * arc };
+      hard.push(b);
+      anchors.push({ id, b });
+    }
   }
-  // The HUD's fixed parts are never covered; the card, the list and the menu are sheets over the map, not room.
-  // The dock's presses stand over the map while the menu is closed (in it, they are part of the sheet).
-  const dock = menuBtn.getAttribute('aria-expanded') === 'true' ? [] : [...pressesEl.children];
-  for (const el of [statusEl, tickEl, barEl, twinEl.querySelector('summary'), ladderEl, hintEl, ...dock]) {
-    const r = el?.getBoundingClientRect();
-    if (r?.width && r.height) hard.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+  /**
+   * A label is read as naming the mark it stands nearest (Gestalt proximity; Google Maps keeps a pin's name nearer its
+   * pin than any other): a slot nearer another mark (or its timer arc) than its own is refused. Play-test round 6: "wire
+   * live" stood over the bell's cube, and a tap there opened "bell ringing"; "node-2" hung under node-1's plate.
+   * A plate's name counts its whole plate as its own. ponytail: a scan of every mark per try, fine at ~60 marks.
+   */
+  // Measured from the box's point nearest its own mark's centre, where its leader attaches (leader): a wide label
+  // beside its cube reads as its cube's even when its far end reaches past a neighbour. The label in hand is set once
+  // per label (ownIds, ownX, ownY) and nearest() answers through dOwn and dOther: a drag lays out on every move, so a
+  // try allocates nothing.
+  const gapTo = (a: Box, x: number, y: number): number =>
+    Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math.max(a.y - y, 0, y - a.y - a.h));
+  let ownId = '';
+  let ownIds: readonly string[] | undefined; // a plate's name: its whole plate is its own
+  let ownX = 0;
+  let ownY = 0;
+  let dOwn = 0;
+  let dOther = 0;
+  const nearest = (b: Box): void => {
+    const qx = Math.min(Math.max(ownX, b.x), b.x + b.w);
+    const qy = Math.min(Math.max(ownY, b.y), b.y + b.h);
+    dOwn = Number.POSITIVE_INFINITY;
+    dOther = Number.POSITIVE_INFINITY;
+    for (const a of anchors) {
+      const d = gapTo(a.b, qx, qy);
+      if (ownIds ? ownIds.includes(a.id) : a.id === ownId) dOwn = Math.min(dOwn, d);
+      else dOther = Math.min(dOther, d);
+    }
+  };
+  /**
+   * What a label names, for the nearest-mark rule: a plate's name its whole plate; a switch on a plate its plate too
+   * (play-test round 7: a phone's node-2 switch, refused every spot beside its plate's other toys, floated to the top
+   * of the screen), so it stands by its machine.
+   */
+  const ownPlate = (id: string, sw: boolean): readonly string[] | undefined => {
+    const room = plateOf.has(id) ? id : sw ? plateRoom.get(id) : undefined;
+    return room === undefined ? undefined : plateGroups.get(room);
+  };
+  /** A new slot stands NEAREST_PX nearer its own mark than any other; the slot it had keeps while not nearer another. */
+  const ownNearest = (b: Box, kept = false): boolean => {
+    nearest(b);
+    return kept ? dOwn <= dOther : dOwn + NEAREST_PX <= dOther;
+  };
+  /** A far label (its leader is long) at least stands off every other mark, so it never reads as that one's name. */
+  const offOthers = (b: Box): boolean => {
+    nearest(b);
+    return dOther >= FAR_CLEAR_PX;
+  };
+  /** Off every other mark, and not much nearer one of them than its own (a switch's near fallback). */
+  const nearlyOwn = (b: Box): boolean => {
+    nearest(b);
+    return dOther >= FAR_CLEAR_PX && dOwn <= 1.5 * dOther;
+  };
+  if (!only) {
+    // The HUD's fixed parts are never covered; the card, the list and the menu are sheets over the map, not room.
+    // The dock's presses stand over the map while the menu is closed (in it, they are part of the sheet).
+    const dock = menuBtn.getAttribute('aria-expanded') === 'true' ? [] : [...pressesEl.children];
+    placeCoach();
+    hudBoxes = [];
+    for (const el of [statusEl, tickEl, barEl, twinEl.querySelector('summary'), ladderEl, hintEl, coachEl, ...dock]) {
+      const r = el?.getBoundingClientRect();
+      if (r?.width && r.height) hudBoxes.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    }
+    // A phone's card stands on the dock's measured top (the bar, or a press waiting above it, wrapped or not), the
+    // bottom render.ts frameAll frames the map to: never under "start" (play-test round 3), never over a second dock
+    // row. A desktop's hangs under the HUD's measured bottom, which grows with the lesson plate: never under the bar.
+    dockTopAt = Math.min(
+      ...[barEl, ...dock].map((el) => el.getBoundingClientRect()).flatMap((r) => (r.height ? [r.top] : [])),
+    );
+    const hudBottom = (barEl.parentElement as HTMLElement).getBoundingClientRect().bottom + 8;
+    cardEl.style.bottom = phone && Number.isFinite(dockTopAt) ? `${innerHeight - dockTopAt + 8}px` : '';
+    cardEl.style.top = phone ? '' : `${hudBottom}px`;
+    cardEl.style.maxHeight = phone ? '' : `${innerHeight - hudBottom - 8}px`;
+    // The restored notice stands over the dock on a phone (its bar is at the bottom), at the foot of a desktop's map.
+    restoredEl.style.bottom = phone && Number.isFinite(dockTopAt) ? `${innerHeight - dockTopAt + 8}px` : '';
+    const r = restoredEl.getBoundingClientRect();
+    if (r.width && r.height) hudBoxes.push({ x: r.left, y: r.top, w: r.width, h: r.height });
   }
-  // A phone's card stands on the dock's measured top (the bar, or a press waiting above it, wrapped or not), the bottom
-  // render.ts frameAll frames the map to: never under "start" (play-test round 3), never over a second dock row. A
-  // desktop's hangs under the HUD's measured bottom, which grows with the lesson plate: never under the bar's row.
-  const dockTop = Math.min(
-    ...[barEl, ...dock].map((el) => el.getBoundingClientRect()).flatMap((r) => (r.height ? [r.top] : [])),
-  );
-  const hudBottom = (barEl.parentElement as HTMLElement).getBoundingClientRect().bottom + 8;
-  cardEl.style.bottom = phone && Number.isFinite(dockTop) ? `${innerHeight - dockTop + 8}px` : '';
-  cardEl.style.top = phone ? '' : `${hudBottom}px`;
-  cardEl.style.maxHeight = phone ? '' : `${innerHeight - hudBottom - 8}px`;
+  hard.push(...hudBoxes);
   const free = (b: Box, gap = GAP_X): boolean => !hard.some((t) => hits(b, t, gap));
   const clear = (b: Box): boolean => free(b) && !chipRoom.some((t) => hits(b, t));
-  const order = [...labels].sort(([a], [b]) => (ORDER.get(b) ?? 0) - (ORDER.get(a) ?? 0));
+  // A plate's name first: it stands where its plate puts it, and the rest keep clear of it.
+  const rank = (id: string): number => (plateOf.has(id) ? 9 : (ORDER.get(id) ?? 0));
+  const order = [...labels].filter(([id]) => !only || only.has(id)).sort(([a], [b]) => rank(b) - rank(a));
   const far: (() => void)[] = [];
   /**
    * The switches placed so far: their marks' and their slots' screen y. A switch's slot keeps its mark's order among
@@ -1634,35 +2052,81 @@ function layoutLabels(): void {
   const switchMarks = vm.nodes.flatMap((n) =>
     n.switch && at.has(n.id) ? [at.get(n.id) as { x: number; y: number }] : [],
   );
+  // A drag's partial layout: every other label stays where it stands, as room taken (and a switch's order kept).
+  if (only)
+    for (const [id, l] of labels) {
+      const m = at.get(id);
+      if (only.has(id) || !l.slot || l.el.hidden) continue;
+      hard.push(l.slot);
+      if (m && l.el.classList.contains('switch')) switchesAt.push({ mark: m.y, slot: l.slot.y + l.slot.h / 2 });
+    }
   for (const [id, l] of order) {
     const p = at.get(id);
     l.slot = undefined;
+    const ring = l.ring;
+    l.ring = undefined;
     if (!p) {
       placeSlot(l);
       continue;
     }
     // Sized for the widest text it can take (Label): the actual text is filled back once measured.
-    const now = [...l.el.childNodes];
     const cls = l.el.className;
     const n = vm.nodes.find((x) => x.id === id) as NodeView;
     const sw = cls.includes('switch');
     const st = sw || FACTS.has(id) ? 'off' : '';
     const pending = cls.includes('pending');
-    l.el.hidden = false;
-    l.el.style.width = '';
-    // The full name first; a phone measures its abbreviation too, the fallback when the full name finds no room.
-    const measureAs = (abbr: boolean): [number, number, number, number] => {
-      fillLabel(l, n.state, labelParts(n, true, abbr), sw ? 'off' : '', pending, st);
-      const line = [l.el.offsetWidth, l.el.offsetHeight];
-      l.el.classList.add('wrap');
-      return [line[0], line[1], l.el.offsetWidth, l.el.offsetHeight];
-    };
-    [l.aw, l.ah, l.aww, l.awh] = measureAs(true);
-    [l.w, l.h, l.ww, l.wh] = measureAs(false);
-    l.el.classList.replace('wrap', 'short');
-    l.sw = l.el.offsetWidth;
-    l.el.replaceChildren(...now);
-    l.el.className = cls;
+    // Measured once per text (the widest parts, full and abbreviated), classes and phone form: a layout that finds
+    // the same key reads the sizes back (a drag lays out on every move).
+    const pa = labelParts(n, true, true);
+    const pf = labelParts(n, true, false);
+    const mkey = [pa.glyph, pa.name, pa.count, pa.fold, pf.name, pf.count, sw, pending, st, phone].join('|');
+    if (l.mkey !== mkey) {
+      l.mkey = mkey;
+      const now = [...l.el.childNodes];
+      l.el.hidden = false;
+      l.el.style.width = '';
+      // The full name first; a phone measures its abbreviation too, the fallback when the full name finds no room.
+      const measureAs = (parts: ReturnType<typeof labelParts>): [number, number, number, number] => {
+        fillLabel(l, n.state, parts, sw ? 'off' : '', pending, st);
+        const line = [l.el.offsetWidth, l.el.offsetHeight];
+        l.el.classList.add('wrap');
+        return [line[0], line[1], l.el.offsetWidth, l.el.offsetHeight];
+      };
+      [l.aw, l.ah, l.aww, l.awh] = measureAs(pa);
+      [l.w, l.h, l.ww, l.wh] = measureAs(pf);
+      l.el.classList.replace('wrap', 'short');
+      l.sw = l.el.offsetWidth;
+      l.el.replaceChildren(...now);
+      l.el.className = cls;
+    }
+    if (plateOf.has(id)) {
+      // A plate's name: pinned under its plate, whole (never cut or abbreviated), when that spot is clear of every
+      // mark, label and the HUD, on screen and above the dock (it never takes a tap meant for a toy); else nudged off
+      // its pin, else it searches its ring as any label does.
+      const pin = plateSlot(l);
+      const bottom = phone ? dockTopAt - PAD : innerHeight - EDGE;
+      // Clear of the chips' room first; else a chip may come over it (it fades there) rather than the name leaving
+      // its plate for the ring search (play-test round 6: "node-2" hung under node-1's plate). On its pin it
+      // names its own plate by where it stands (its edge), so the ring's nearest-mark rule is not asked here.
+      const fits = (b: Box, room: (b: Box) => boolean): boolean => b.y >= EDGE && b.y + b.h <= bottom && room(b);
+      let s: Slot | undefined;
+      for (const room of [clear, (b: Box) => free(b)])
+        for (const dy of pin ? PLATE_NUDGE : [])
+          for (const dx of [0, -l.w / 2, l.w / 2]) {
+            const b = pin && {
+              ...pin,
+              x: Math.min(Math.max(pin.x + dx, EDGE), innerWidth - EDGE - l.w),
+              y: pin.y + dy,
+            };
+            if (!s && b && fits(b, room)) s = b;
+          }
+      if (s) {
+        l.slot = { ...s, pin: true };
+        hard.push(s);
+        placeSlot(l);
+        continue;
+      }
+    }
 
     // ggrepel's repel, as a fixed greedy search (never per tick): rings round the mark, nearest first, in a fixed
     // order of directions; the first box clear of every mark, timer arc, label and the HUD, and out of its own
@@ -1670,6 +2134,10 @@ function layoutLabels(): void {
     const R = Math.max(p.r, p.arc);
     const cx = p.x;
     const cy = p.y + p.r;
+    ownId = id;
+    ownIds = ownPlate(id, sw);
+    ownX = cx;
+    ownY = cy;
     const u = view.sightOf(id);
     const reach = R + SIGHT_PX;
     const band = (b: Box): boolean => {
@@ -1693,6 +2161,17 @@ function layoutLabels(): void {
       b.y = Math.min(Math.max(b.y, EDGE), innerHeight - EDGE - h); // never off screen
       return b;
     };
+    /**
+     * A box the screen's edge pushed away from where it was asked for is not its own (play-test round 5: after an
+     * orbit "you (the owner)" stood on the bottom edge, far from its toy): only one within CLAMP_PX of its spot.
+     */
+    const ownBox = (deg: number, gap: number, w: number, h: number): Box | undefined => {
+      const b = boxAt(deg, gap, w, h);
+      const ux = Math.cos((deg * Math.PI) / 180);
+      const uy = Math.sin((deg * Math.PI) / 180);
+      const d = R + gap + (Math.abs(ux) * w) / 2 + (Math.abs(uy) * h) / 2;
+      return Math.hypot(b.x + w / 2 - (cx + ux * d), b.y + h / 2 - (cy + uy * d)) <= CLAMP_PX ? b : undefined;
+    };
     // The full name (one line, then wrapped) round every gap first; only then a phone's abbreviation (play-test round
     // 4: "quorum:…" and "auth pod…" were cut while the map had room for them whole).
     type Form = [{ w: number; h: number }, boolean, boolean];
@@ -1708,14 +2187,23 @@ function layoutLabels(): void {
           ]
         : [];
     const forms = [...full, ...abbr];
-    const search = (gaps: readonly number[], ok: (b: Box) => boolean, short: boolean): Slot | undefined => {
+    /** `anchored`: the slot must stand nearer its own mark than any other (ownNearest); a far slot never can. */
+    const search = (
+      gaps: readonly number[],
+      ok: (b: Box) => boolean,
+      short: boolean,
+      anchored = gaps !== FAR_GAPS,
+    ): Slot | undefined => {
       for (const group of short ? [[[{ w: l.sw, h: l.ah }, false, phone] as Form]] : [full, abbr])
         for (const gap of gaps)
           for (const [size, wrap, ab] of group) {
             if (size.w > innerWidth - 2 * EDGE) continue; // a line wider than the screen: wrapped only
             for (const deg of ANGLES) {
-              const b = boxAt(deg, gap, size.w, size.h);
-              if (!band(b) && ok(b)) return { ...b, wrap, short, far: false, abbr: ab };
+              const b = ownBox(deg, gap, size.w, size.h);
+              if (b && !band(b) && ok(b) && (!anchored || ownNearest(b))) {
+                if (!short && gaps !== FAR_GAPS) l.ring = { deg, gap, wrap, abbr: ab, short, clean: clear(b) };
+                return { ...b, wrap, short, far: false, abbr: ab };
+              }
             }
           }
       return undefined;
@@ -1730,14 +2218,34 @@ function layoutLabels(): void {
     const placed = (b: Box): void => {
       if (sw) switchesAt.push({ mark: p.y, slot: b.y + b.h / 2 });
     };
+    // A switch, and a gate (play-test round 6: "1/2 ≥1" named nothing), never shrinks to its glyph and count.
+    const gate = n.need !== undefined;
+    const bare = sw || gate;
+    // The near spot it had first, while it still passes (as clear as it was, its switch order, out of its sight band)
+    // and is no nearer another mark (Mapbox's symbol placement keeps a placed label: no jump on a small orbit).
+    const kept = ((): Slot | undefined => {
+      if (!ring || (ring.abbr && !abbr.length)) return undefined;
+      const w = ring.abbr ? (ring.wrap ? l.aww : l.aw) : ring.wrap ? l.ww : l.w;
+      const h = ring.abbr ? (ring.wrap ? l.awh : l.ah) : ring.wrap ? l.wh : l.h;
+      if (ring.gap > leaderMax() || w > innerWidth - 2 * EDGE) return undefined;
+      const b = ownBox(ring.deg, ring.gap, w, h);
+      if (!b || band(b) || !(ring.clean ? clear(b) : free(b)) || (sw && !inOrder(b)) || !ownNearest(b, true))
+        return undefined;
+      l.ring = ring;
+      return { ...b, wrap: ring.wrap, short: false, far: false, abbr: ring.abbr };
+    })();
     const fit =
+      kept ??
       (sw
         ? (search(near, (b) => clear(b) && inOrder(b), false) ?? search(near, (b) => free(b) && inOrder(b), false))
         : undefined) ??
       search(near, clear, false) ??
-      (sw ? undefined : search(near, (b) => free(b, PAD) && !chipRoom.some((t) => hits(b, t, PAD)), true)) ??
+      (bare ? undefined : search(near, (b) => free(b, PAD) && !chipRoom.some((t) => hits(b, t, PAD)), true)) ??
       search(near, (b) => free(b), false) ??
-      (sw ? undefined : search(near, (b) => free(b, PAD), true));
+      (bare ? undefined : search(near, (b) => free(b, PAD), true)) ??
+      // A switch (a boxed control, never dropped) may then stand near its mark, off every other one and not much
+      // nearer one of them, rather than at the end of a long leader across the map.
+      (sw ? search(near, (b) => free(b) && inOrder(b) && nearlyOwn(b), false, false) : undefined);
     if (fit) {
       l.slot = { ...fit, far: false };
       hard.push(fit);
@@ -1745,15 +2253,30 @@ function layoutLabels(): void {
       placeSlot(l);
     } else
       far.push(() => {
+        // The far search runs after the loop: the label in hand is this one again.
+        ownId = id;
+        ownIds = ownPlate(id, sw);
+        ownX = cx;
+        ownY = cy;
+        // A gate always shows (placeSlot), so a far slot it takes must stand off every other mark and nearest its own:
+        // never a merely free one, which can stand against the wrong mark; else its own spot that covers the least.
         let f =
+          (sw ? search(FAR_GAPS, (b) => free(b) && inOrder(b) && offOthers(b), false) : undefined) ??
+          search(FAR_GAPS, (b) => free(b) && offOthers(b), false, gate) ??
           (sw ? search(FAR_GAPS, (b) => free(b) && inOrder(b), false) : undefined) ??
-          search(FAR_GAPS, (b) => free(b), false);
-        if (!f && sw) {
+          (gate ? undefined : search(FAR_GAPS, (b) => free(b), false));
+        if (!f && bare) {
+          // Its own spots only: a switch or gate whose mark is off screen has no label until the camera brings it back.
           const tries = forms.flatMap(([size, wrap, ab]) =>
-            ANGLES.map((deg) => [boxAt(deg, PAD + 1, size.w, size.h), wrap, ab] as [Box, boolean, boolean]),
+            ANGLES.flatMap((deg) => {
+              const b = ownBox(deg, PAD + 1, size.w, size.h);
+              return b ? [[b, wrap, ab] as [Box, boolean, boolean]] : [];
+            }),
           );
-          const [b, wrap, ab] = leastCovering(tries, hard); // the last resort: what it covers matters more than order
-          f = { ...b, wrap, short: false, far: false, abbr: ab };
+          if (tries.length) {
+            const [b, wrap, ab] = leastCovering(tries, hard); // the last resort: what it covers matters more than order
+            f = { ...b, wrap, short: false, far: false, abbr: ab };
+          }
         }
         if (f) {
           l.slot = { ...f, far: true };
@@ -1774,6 +2297,25 @@ function layoutLabels(): void {
 const resting = new Set(world.links.filter((l) => l.kind === 'flow').flatMap((l) => [l.a, l.b]));
 const CHIP_W = 90;
 const CHIP_H = 28;
+const CHIP_GUESS = { w: 60, h: 28 }; // a chip not measured yet
+/** A stack's chip i (i < k) or its "+N" (i === k), as measured. */
+function chipSizeAt(node: string, list: ItemDraw[], i: number, k: number): { w: number; h: number } {
+  return (i < k ? list[i] && chipSize.get(list[i].chip) : moreSize.get(node)) ?? CHIP_GUESS;
+}
+/**
+ * A stack's chip column width: its widest chip, plus its "+N" beside the last; CHIP_W while it has none (the room is
+ * kept while empty). One source for the frame loop's side test and the labels' reserved room (relayout).
+ */
+function chipColW(node: string): number {
+  const list = stacks.get(node);
+  if (!list) return CHIP_W;
+  const k = stackChips();
+  let w = 0;
+  for (let i = 0; i < k && i < list.length; i++) w = Math.max(w, chipSizeAt(node, list, i, k).w);
+  return more.has(node) ? w + PAD + chipSizeAt(node, list, k, k).w : w;
+}
+/** A chip column starting at x would be cut by the screen's right edge: it stands on its mark's left instead. */
+const chipsLeft = (x: number, w: number): boolean => x + w > innerWidth - EDGE;
 
 // The tokens' screen points this frame: tokenPool[0..tokenCount), reused frame to frame (screenOfItem's out-param).
 const tokenPool: { x: number; y: number }[] = [];
@@ -1787,7 +2329,16 @@ function token(d: ItemDraw): { x: number; y: number } | null {
 }
 
 const GLIDE_PER_S = 10; // a glide's rate: about 0.3 s to settle
+const chipMark: MarkBox = { x: 0, y: 0, w: 0, h: 0, depth: 0 }; // a stack's mark, per frame (no allocation)
 let lastFrame = 0;
+/** A plate's name's slot: one line, centred under its plate's nearest edge (render.ts groupAnchor); none unseen. */
+const plateAt = { x: 0, y: 0 };
+function plateSlot(l: Label): Slot | undefined {
+  const a = view.groupAnchor(plateOf.get(l.id) as number, plateAt);
+  if (!a || a.x < 0 || a.x > innerWidth || a.y > innerHeight) return undefined;
+  const x = Math.min(Math.max(a.x - l.w / 2, EDGE), innerWidth - EDGE - l.w);
+  return { x, y: a.y + 2, w: l.w, h: l.h, wrap: false, short: false, far: false, abbr: false };
+}
 /**
  * A label's leader: from its mark's edge to the nearest point of its box (ggrepel's segment), drawn only where there
  * is a gap to bridge. Faint; bright while the label is chosen or hovered.
@@ -1842,34 +2393,44 @@ function loop(now: number): void {
     el.style.transform = `translate(${box.x}px, ${box.y}px)`;
     chipBoxes.push(box);
   };
-  // A node's chips stand in one column over its mark, the stack's first at the bottom, then "+N": they belong to
-  // that node and no other.
+  // A node's chips stand in one column beside its mark and its stack's tokens, level with them, the stack's first on
+  // top, then "+N" beside the last: they belong to that node and no other. Beside, never over: play-test round 7 read
+  // a phone's chips, raised over machine-2's tokens, as machine-1's (its row is just above, its name under its plate).
   for (const [node, list] of stacks) {
-    const top = view.screenOf(node);
-    let y = top ? top.y - PAD : 0; // then raised over the stack's own tokens, below
+    const m = view.markBox(node, chipMark);
+    let x = m ? m.x + m.w + PAD : 0;
+    let x0 = m ? m.x - PAD : 0; // the column's right edge when it stands on the left
+    let y = m ? m.y + m.h / 2 : 0;
+    let first = true;
     for (const d of list) {
       const p = token(d);
-      if (p && top) y = Math.min(y, p.y - tokenHalfPx(top.depth) - PAD);
+      if (p && m) {
+        x = Math.max(x, p.x + tokenHalfPx(m.depth) + PAD);
+        x0 = Math.min(x0, p.x - tokenHalfPx(m.depth) - PAD);
+        if (first) y = p.y;
+        first = false;
+      }
       const el = chips.get(d.chip);
-      if (el) el.hidden = !top || (d.stack ?? 0) >= stackChips();
+      if (el) el.hidden = !m || (d.stack ?? 0) >= stackChips();
     }
     const plus = more.get(node);
-    if (plus) plus.hidden = !top;
-    if (!top) continue;
-    // The stack's first chips, then "+N" beside the top one (a badge on it), so a column is one chip shorter and the
-    // label of the node above keeps its room; a hidden one (none yet) takes no room.
+    if (plus) plus.hidden = !m;
+    if (!m) continue;
+    // The stack's first chips, then "+N" beside the last one (a badge on it); a hidden one (none yet) takes no room.
+    // A column the screen's right edge would cut stands on the mark's left instead (a phone's right-hand marks).
     const k = stackChips();
+    const colW = chipColW(node);
+    if (chipsLeft(x, colW)) x = Math.max(EDGE, x0 - colW);
     let last: Box | undefined;
     for (let i = 0; i <= k; i++) {
       const el = i < k ? list[i] && chips.get(list[i].chip) : plus;
       if (!el || el.hidden) continue;
-      const size = (i < k ? chipSize.get(list[i].chip) : moreSize.get(node)) ?? { w: 60, h: 28 };
+      const size = chipSizeAt(node, list, i, k);
       if (i === k && last) {
         put(el, { x: last.x + last.w + PAD, y: last.y, w: size.w, h: size.h });
         continue;
       }
-      y -= size.h + PAD;
-      last = { x: top.x - size.w / 2, y, w: size.w, h: size.h };
+      last = { x, y: last ? last.y + last.h + PAD : y - size.h / 2, w: size.w, h: size.h };
       put(el, last);
     }
   }
@@ -1886,11 +2447,24 @@ function loop(now: number): void {
     for (let i = 0; i < 6 && chipBoxes.some((c) => hits(box, c)); i++) box.y -= size.h + PAD;
     put(el, box);
   }
-  // A layout depends on the window, the phone form, the camera and the toys (relayout); never on a tick. While a
-  // mark is dragged it waits for the drop: the leaders follow the mark meanwhile.
-  if (layoutDirty && !drag?.moved) {
+  // A layout depends on the window, the phone form, the camera, a dragged mark and the toys (relayout); never on a
+  // tick.
+  if (layoutDirty) {
     layoutDirty = false;
+    dragDirty = false;
     layoutLabels();
+  } else if (dragDirty) {
+    // A drag move: the dragged mark's label (and its plate's name) only, against the room the rest hold; it follows
+    // the finger at once, never gliding behind it.
+    dragDirty = false;
+    layoutLabels(dragIds);
+    for (const id of dragIds) {
+      const l = labels.get(id);
+      if (l?.cur && l.slot) {
+        l.cur.x = l.slot.x;
+        l.cur.y = l.slot.y;
+      }
+    }
   }
   // Each label glides to its slot (a layout moved it) and its leader follows; a quiet label a token or a chip comes
   // near fades, so neither is hidden; a tick never moves it.
@@ -1903,15 +2477,19 @@ function loop(now: number): void {
       l.line.toggleAttribute('hidden', true);
       continue;
     }
+    // A plate's name on its pin is part of its plate (laid out again on each orbit or drag move): it never glides.
+    const k = slot.pin ? 1 : glide;
     if (!l.cur) l.cur = { x: slot.x, y: slot.y };
-    l.cur.x += (slot.x - l.cur.x) * glide;
-    l.cur.y += (slot.y - l.cur.y) * glide;
+    l.cur.x += (slot.x - l.cur.x) * k;
+    l.cur.y += (slot.y - l.cur.y) * k;
     if (Math.abs(slot.x - l.cur.x) < 0.2) l.cur.x = slot.x;
     if (Math.abs(slot.y - l.cur.y) < 0.2) l.cur.y = slot.y;
     const tf = `translate(${l.cur.x.toFixed(1)}px, ${l.cur.y.toFixed(1)}px)`;
     if (l.el.style.transform !== tf) l.el.style.transform = tf;
     const s = { x: l.cur.x, y: l.cur.y, w: slot.w, h: slot.h };
-    leader(l, s);
+    if (slot.pin)
+      l.line.toggleAttribute('hidden', true); // it names its plate: no leader
+    else leader(l, s);
     let near = chipBoxes.some((c) => c.x < s.x + s.w && s.x < c.x + c.w && c.y < s.y + s.h && s.y < c.y + c.h);
     // An urgent or chosen label fades only under a chip: it is the one to read, and a token beside it stays in view.
     for (let i = 0; i < tokenCount && !near && !l.urgent && !l.sel; i++) {
@@ -1936,6 +2514,7 @@ Object.assign(globalThis, {
         cur: l.cur && { ...l.cur },
         mark: m && { x: m.x, y: m.y, w: m.w, h: m.h },
         toy: toyIds.has(l.id),
+        plate: plateOf.has(l.id),
         urgent: l.urgent,
         sel: l.sel,
       };
@@ -1943,9 +2522,29 @@ Object.assign(globalThis, {
   },
 });
 // A toy lands (or goes): its label drops (or takes back) the glyph and the hue, and the labels are laid out round it.
+/**
+ * The labels are laid out unseen until every toy has loaded (or TOYS_MS has passed: a toy that fails keeps its form),
+ * then shown once, each at its slot: a toy's size moves the labels round it, and play-test round 7's first tap hit the
+ * label behind a switch that had just jumped.
+ */
+const TOYS_MS = 3000;
+const skinned = Object.keys(skins).length;
+function revealLabels(): void {
+  if (!labelsEl.classList.contains('wait')) return;
+  for (const l of labels.values()) l.cur = undefined; // each appears at its slot, never glides in
+  labelsEl.classList.remove('wait');
+  leadersEl.classList.remove('wait');
+}
+setTimeout(revealLabels, TOYS_MS);
 view.onToys((ids) => {
   toyIds = ids;
   relayout();
   show();
+  // At the next frame: the layout with the toys runs first (loop), unseen.
+  if (ids.size >= Math.min(skinned, TOY_CAP)) requestAnimationFrame(() => requestAnimationFrame(revealLabels));
 });
 requestAnimationFrame(loop);
+// The page draws: Prev and Next take taps from now on (navStep).
+requestAnimationFrame(() => {
+  ladderPrev.disabled = ladderNext.disabled = false;
+});

@@ -1,0 +1,33 @@
+{
+  "row": "press at 0; switch on at 2: the lamp is lit at 4, the item passes at 5",
+  "preset": "ladder-7",
+  "ticks": 6,
+  "presses": [
+    {
+      "at": 0,
+      "target": "start",
+      "actor": "owner"
+    },
+    {
+      "at": 2,
+      "target": "switch",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "1 1@1 spawned at start by owner",
+    "1 1@1 departs start>hall",
+    "2 1@1 at hall",
+    "3 switch on by owner",
+    "4 lamp on by switch",
+    "5 1@1 departs hall>end",
+    "6 1@1 at end",
+    "6 1@1 ended win"
+  ],
+  "why": {
+    "6": {
+      "1": ["#1 at end since 6, from hall at 5 via lamp", "lamp on at 4 by switch", "switch on at 3 by owner"]
+    }
+  }
+}

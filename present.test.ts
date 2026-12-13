@@ -23,7 +23,7 @@ import {
   whyCard,
 } from './present';
 import { SANDBOX_THEME } from './theme';
-import { OWNER, parseWorld, step, type Wish, type WorldEvent, type WorldShape } from './world';
+import { type Item, OWNER, parseWorld, step, type Wish, type WorldEvent, type WorldShape } from './world';
 import { CLUSTER, DEPLOY, FLEET_LOOP, ONE_ITEM, QUEUE, RELAY_CHAIN, SERVICES, TWO_KEY_DOOR } from './worlds';
 
 const scenario = (name: string): Scenario =>
@@ -397,15 +397,17 @@ describe('the toys, tick by tick', () => {
     ]);
   });
 
-  test('no way out is amber (R15): waiting; a place no flow leaves is a rest; fail on a fail outcome', () => {
+  test('no way out rests while the way in would take it (R15); fail on a fail outcome', () => {
     const w = structuredClone(ONE_ITEM);
     w.nodes = w.nodes.map((n) => (n.id === 'done' ? { ...n, outcome: 'fail' as const } : n));
-    // A flow leaves b, but only for the items of another source (R11): #1 has no way out.
+    // A flow leaves b, but only for the items of another source (R11): #1 has no way out, as a pinned pod on a
+    // ready machine. Its way in (a>b, unguarded) would still take it: it rests (once shut, it is stuck: ladder 14
+    // below).
     w.links = w.links.map((l) => (l.id === 'b>done' ? { ...l, from: 'elsewhere' } : l));
-    const dead = run(w, { 0: [PRESS] }, 4);
-    expect(nodeStates(dead.worlds[4], dead.log).b).toBe('waiting');
-    expect(statusText(dead.worlds[4], dead.events[3])).toBe('#1 is stuck at b: no way out');
-    expect(whyCard(dead.worlds[4], dead.log, '1').lines[0]).toBe('#1 is stuck at b since tick 3: no way out');
+    const pinned = run(w, { 0: [PRESS] }, 4);
+    expect(amberOf(pinned.worlds[4], pinned.worlds[4].items[0])).toEqual([]);
+    expect(nodeStates(pinned.worlds[4], pinned.log).b).toBe('idle');
+    expect(whyCard(pinned.worlds[4], pinned.log, '1').lines[0]).toBe('#1 rests at b since tick 3');
     // No flow leaves b at all: b is where #1 stays, as a pod on a machine. It rests, and the line names it.
     w.links = ONE_ITEM.links.filter((l) => l.id !== 'b>done');
     const end = run(w, { 0: [PRESS] }, 4);
@@ -583,6 +585,69 @@ describe('the display (PR 6)', () => {
     expect(byId(at(cluster(3), 3)).quorum).toMatchObject({ count: '2/3', need: '≥2' });
   });
 
+  test('a gate names its inputs and how many it needs, so a projector never reads the links', () => {
+    const byId = (vm: ViewModel) => Object.fromEntries(vm.nodes.map((n) => [n.id, n]));
+    const r = play({
+      preset: 'services',
+      ticks: 4,
+      presses: [
+        { at: 0, target: 'gwa-up', actor: OWNER, set: false },
+        { at: 0, target: 'gwb-up', actor: OWNER, set: false },
+      ],
+    });
+    const fleet = byId(at(r, 4)).fleet;
+    expect(fleet).toMatchObject({ count: '1/2', needs: 2 });
+    expect(fleet.inputs).toEqual([
+      { id: 'ac-down', link: 'ac-down~fleet', label: 'auth down (logins fail)', on: false, not: true },
+      { id: 'llm', link: 'llm~fleet', label: 'model-gateway up (1 of 2 replicas)', on: false, not: false },
+    ]);
+    expect(byId(at(cluster(3), 3)).quorum.inputs?.map((i) => [i.id, i.on])).toEqual([
+      ['up-n1', false],
+      ['up-n2', true],
+      ['up-n3', true],
+    ]);
+    // Not a gate: no inputs.
+    expect(byId(present(SERVICES, [], { frac: 0 }))['ac-rule'].inputs).toBeUndefined();
+  });
+
+  test('a clock says it pulses, with its period and next pulse, never idle between pulses', () => {
+    const r = play({ preset: 'services', ticks: 31, presses: [] });
+    const wd = (t: number) =>
+      present(r.worlds[t], r.logs.slice(0, t).flat(), { frac: 0 }).nodes.find((n) => n.id === 'wd-rule');
+    expect(wd(0)).toMatchObject({ state: 'idle', pulse: { every: 60, next: 30 } });
+    expect(wd(0)?.detail).toBe('pulses every 60 ticks, next at tick 30');
+    expect(wd(30)).toMatchObject({ state: 'held', pulse: { every: 60, next: 90 } });
+    expect(wd(30)?.detail).toBe('on, pulses every 60 ticks, next at tick 90');
+    expect(wd(31)?.detail).toBe('pulses every 60 ticks, next at tick 90');
+  });
+
+  test('quorum lost: pods on a down machine wait (amber), pods on a ready machine rest', () => {
+    // node-1 and node-2 off at 0: quorum lost at 2. With quorum back, node-1 and node-2 go NotReady and
+    // their tolerations run out: their pods' eviction opens, so quorum is what holds them (amber). node-3 is up: its
+    // eviction never opens, so quorum holds nothing back for bridge (it rests).
+    const r = play({
+      preset: 'cluster',
+      ticks: 8,
+      presses: [
+        { at: 0, target: 'up-n1', actor: OWNER, set: false },
+        { at: 0, target: 'up-n2', actor: OWNER, set: false },
+      ],
+    });
+    const w = r.worlds[8];
+    const quorum = [{ t: 'term' as const, node: 'quorum', not: false }];
+    for (const s of ['game', 'grafana', 'prometheus-0', 'auth'])
+      expect(amberOf(w, w.items.find((i) => i.subject === s) as Item)).toEqual(quorum);
+    expect(amberOf(w, w.items.find((i) => i.subject === 'bridge') as Item)).toEqual([]);
+    const states = Object.fromEntries(at(r, 8).nodes.map((n) => [n.id, n.state]));
+    expect([states['node:node-1'], states['node:node-2'], states['node:node-3']]).toEqual([
+      'waiting',
+      'waiting',
+      'idle',
+    ]);
+    expect(whyCard(w, r.logs.flat(), 'bridge').lines[0]).toStartWith('#bridge rests at node-3 since tick 0');
+    expect(whyCard(w, r.logs.flat(), 'auth').lines[0]).toStartWith('#auth waits at node-2 since tick 0');
+  });
+
   test("statusText ranks the items: the viewer's own first, then the newest change, then the key", () => {
     // The Watchdog fires on its clock; nobody pressed for it. Renamed so its key sorts first.
     const services: WorldShape = {
@@ -643,7 +708,7 @@ describe('the display (PR 6)', () => {
         .nodes.filter((n) => n.switch)
         .map((n) => n.id);
     expect(switches(CLUSTER)).toEqual(['up-n1', 'up-n2', 'up-n3', 'up-gpu']);
-    expect(switches(SERVICES)).toEqual(['pg-up', 'ak-up', 'gwa-up', 'gwb-up']);
+    expect(switches(SERVICES)).toEqual(['pg-up', 'ac-up', 'gwa-up', 'gwb-up']);
     // cig and approved are an item's state: nothing switches them.
     expect(switches(FLEET_LOOP)).toEqual([]);
     expect(present(cluster(2).worlds[2], [], { frac: 0 }).nodes.find((n) => n.id === 'up-n1')?.switch).toEqual({
@@ -669,11 +734,11 @@ describe('the display (PR 6)', () => {
     const card = whyCard(r.worlds[16], r.logs.flat(), 'auth-down');
     expect(card.lines).toEqual([
       '#auth-down waits at notified: chat and the bridge (10 s) since tick 11, until fleet up is on again',
-      'fleet up went off at tick 3, because auth down (game login fails) went on',
-      'auth down (game login fails) went on at tick 2, because database up went off',
+      'fleet up went off at tick 3, because auth down (logins fail) went on',
+      'auth down (logins fail) went on at tick 2, because database up went off',
       'database up went off at tick 1: you switched it',
     ]);
-    expect(card.links).toEqual(['sent>responder', 'ak-down~fleet', 'pg-up~ak-down']);
+    expect(card.links).toEqual(['sent>responder', 'ac-down~fleet', 'pg-up~ac-down']);
     // A Theme's words come first.
     expect(whyCard(r.worlds[16], r.logs.flat(), 'auth-down', { 'pg-up': 'the database' }).lines[3]).toBe(
       'the database went off at tick 1: you switched it',
@@ -787,9 +852,9 @@ describe('no double negatives (play test round 4)', () => {
     expect(statusText(r.worlds[5], at(5))).toBe(
       '#db may leave machine-1 next tick: machine-1 online went off; #web may leave machine-1 next tick: machine-1 online went off',
     );
-    // The term opened this tick: the card and the caption say the input as it is now.
+    // The term opened this tick: the card says it as the line does.
     expect(whyCard(r.worlds[5], at(5), 'web').lines[0]).toBe(
-      '#web waits at machine-1 since tick 0, until machine-1 online is off',
+      '#web waits at machine-1 since tick 0, may leave next tick: machine-1 online went off',
     );
     expect(whyCard(r.worlds[6], at(6), 'web').lines[0]).toBe(
       '#web is on the way from machine-1 to Pending since tick 6: let through because machine-1 online was off',
@@ -824,10 +889,87 @@ describe('no double negatives (play test round 4)', () => {
       '#prometheus-0 may leave pinned pod stuck Terminating on node-1 next tick: node-1 NotReady (50 s) stopped',
     );
     expect(whyCard(w, log, 'prometheus-0').lines[0]).toBe(
-      '#prometheus-0 waits at pinned pod stuck Terminating on node-1 since tick 39, until node-1 NotReady (50 s) stopped',
+      '#prometheus-0 waits at pinned pod stuck Terminating on node-1 since tick 39, may leave next tick: node-1 NotReady (50 s) stopped',
     );
     expect(v.nodes.find((n) => n.id === 'term-n1')?.detail).toBe(
-      'waiting #prometheus-0, until node-1 NotReady (50 s) stopped',
+      'waiting #prometheus-0, may leave next tick: node-1 NotReady (50 s) stopped',
+    );
+  });
+});
+
+describe('the tick a term opens: the card and the caption say next tick, as the line does', () => {
+  const owner = (target: string, set?: boolean): Wish => ({ target, actor: OWNER, ...(set !== undefined && { set }) });
+
+  test('ladder 13, machine-1 back on: never "until machine-1 online is on again" while it is on', () => {
+    const r = run(LADDER_PRESETS['ladder-13'], { 1: [owner('up1', false)], 9: [owner('up1', true)] }, 11);
+    const log = r.events.slice(0, 11).flat();
+    const v = present(r.worlds[11], log, { frac: 0 });
+    expect(v.status).toBe(
+      '#db may leave Pending next tick: machine-1 online is on again; #web may leave Pending next tick: machine-1 online is on again',
+    );
+    expect(whyCard(r.worlds[11], log, 'web').lines[0]).toBe(
+      '#web waits at Pending since tick 7, may leave next tick: machine-1 online is on again',
+    );
+    expect(v.nodes.find((n) => n.id === 'pending')?.detail).toBe(
+      'waiting #db #web, may leave next tick: machine-1 online is on again',
+    );
+  });
+
+  test('a card with two ways names only the term that opened, as the line does, and its claim line agrees', () => {
+    const s = scenario('06-fix-at-15');
+    const r = play({ ...s, ticks: 16 });
+    const log = r.logs.flat();
+    expect(statusText(r.worlds[16], log)).toContain('#101 may leave PR open next tick: verdict FIX is on');
+    expect(whyCard(r.worlds[16], log, '101').lines).toEqual([
+      '#101 waits at PR open since tick 11, may leave next tick: verdict FIX is on',
+      'verdict FIX went on at tick 16: you (the reviewer) pressed it',
+    ]);
+  });
+
+  /** A ladder story played to tick t: the world and the log. */
+  const story = (file: string, t: number): { w: WorldShape; log: WorldEvent[] } => {
+    const s = JSON.parse(readFileSync(join(import.meta.dir, 'scenarios/ladder', file), 'utf8'));
+    let w = LADDER_PRESETS[s.preset] as WorldShape;
+    const log: WorldEvent[] = [];
+    for (let k = 0; k < t; k++) {
+      const x = step(
+        w,
+        s.presses.filter((p: { at: number }) => p.at === k).map(({ at, ...p }: { at: number }) => p),
+      );
+      w = x.world;
+      log.push(...x.events);
+    }
+    return { w, log };
+  };
+
+  test('ladder 18 at 16: machine-2 went off but the flow also needs quorum, so no one may leave next tick', () => {
+    const { w, log } = story('18-quorum.json', 16);
+    const v = present(w, log, { frac: 0 });
+    expect(v.status).toBe(
+      '#db waits at machine-2 until quorum: 2 of 3 online is on again; #web waits at machine-2 until quorum: 2 of 3 online is on again',
+    );
+    expect(whyCard(w, log, 'web').lines[0]).toBe(
+      '#web waits at machine-2 since tick 8, until quorum: 2 of 3 online is on again',
+    );
+    expect(v.nodes.find((n) => n.id === 'm2')?.detail).toBe(
+      'waiting #db #web, 2 of 2, until quorum: 2 of 3 online is on again',
+    );
+  });
+
+  test('ladder 25 at 13: an open term never says next tick while the item has its own timer to run', () => {
+    const { w, log } = story('25-responder.json', 13);
+    expect(statusText(w, log)).toBe('#app-down in responder (1 of 3)');
+    expect(whyCard(w, log, 'app-down').lines[0]).toBe('#app-down waits at responder since tick 13, until tick 16');
+    expect(present(w, log, { frac: 0 }).nodes.find((n) => n.id === 'responder')?.detail).toBe(
+      'waiting #app-down, 1 of 3',
+    );
+  });
+
+  test('a caption names who may leave when only some items here may: deploy story 04, tick 7', () => {
+    const s = JSON.parse(readFileSync(join(import.meta.dir, 'scenarios/deploy/04-two-prs.json'), 'utf8'));
+    const r = play({ ...s, ticks: 7 });
+    expect(present(r.worlds[7], r.logs.flat(), { frac: 0 }).nodes.find((n) => n.label === 'PR opened')?.detail).toBe(
+      'waiting #pr-7 #pr-8, until all green is on, #pr-7 may leave next tick: all green is on',
     );
   });
 });

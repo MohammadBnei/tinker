@@ -1,6 +1,6 @@
 {
   "row": "heater on at 0, press at 0: warm 3 ticks later, the item passes",
-  "preset": "ladder-10",
+  "preset": "ladder-11",
   "ticks": 6,
   "presses": [
     {

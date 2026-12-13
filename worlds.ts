@@ -132,23 +132,26 @@ export const CLUSTER: WorldShape = (() => {
  * the start (R4b). Turn off database up or auth pod running: auth is down, then the fleet. The
  * model-gateway runs 2 pods: up while 1 of 2 is up.
  * Alerts take the real route: the AuthDown rule (held 30 s, its `for:`) spawns its alert at its source, once
- * per firing (a rule that keeps holding spawns nothing more: the fingerprint dedupe); the Watchdog rule fires every
+ * per firing (a rule that keeps holding spawns nothing more: the fingerprint dedupe); ModelGatewayDown (both model-gateway
+ * pods off, held 30 s) does the same at its own source; the Watchdog rule fires every
  * 10 min. Alertmanager (id `app:alertmanager`) holds an alert its group_wait (30 s), then drops the Watchdog
  * (null) and notifies the rest (`sent`, 10 s): chat lights and the bridge hands the alert to the fleet
  * responder while the fleet is up; the run resolves it if auth is up when it ends, else it is stuck.
  * Deadman is left out: nothing here fires it.
+ * ponytail: the run checks auth for every alert; ModelGatewayDown needs the gateway up to start the run (the fleet),
+ * but not at its end. Upgrade: a resolve flow per alert source, once a projector draws two links between one pair.
  */
 export const SERVICES: WorldShape = preset(
   10,
   [
     thing('pg-up', 'database up', -20, 8, online),
-    thing('ak-up', 'auth pod running', -20, 4, online),
-    when('ak-down', 'any', 'auth down (game login fails)', -14, 6),
+    thing('ac-up', 'auth pod running', -20, 4, online),
+    when('ac-down', 'any', 'auth down (logins fail)', -14, 6),
     thing('gwa-up', 'model-gateway pod a up', -20, 0, online),
     thing('gwb-up', 'model-gateway pod b up', -20, -4, online),
     when('llm', 'any', 'model-gateway up (1 of 2 replicas)', -14, -2),
     when('fleet', 'all', 'fleet up', -8, 2),
-    when('ak-rule', 'wait', 'AuthDown held 30 s', -8, 8, { delay: 3 }),
+    when('ac-rule', 'wait', 'AuthDown held 30 s', -8, 8, { delay: 3 }),
     when('wd-rule', 'clock', 'Watchdog (always firing, sent every 10 min)', -8, -10, { period: 60, phase: 30 }),
     thing('src-page', 'alert AuthDown', -2, 8, { ...source, subject: 'auth-down' }),
     thing('src-watchdog', 'alert Watchdog', -2, -10, { ...source, subject: 'watchdog' }),
@@ -159,16 +162,18 @@ export const SERVICES: WorldShape = preset(
     thing('responder', 'fleet responder run (30 s)', 16, 0, { params: { delay: 3 } }),
     thing('resolved', 'resolved', 22, 0, { outcome: 'win' }),
     thing('stuck', 'stuck: the owner must look', 22, 6, { outcome: 'fail' }),
+    when('gw-rule', 'wait', 'ModelGatewayDown held 30 s', -8, -5, { delay: 3 }),
+    thing('src-gw', 'alert ModelGatewayDown', -2, -5, { ...source, subject: 'model-gateway-down' }),
   ],
   [
-    notCause('pg-up', 'ak-down'),
-    notCause('ak-up', 'ak-down'),
+    notCause('pg-up', 'ac-down'),
+    notCause('ac-up', 'ac-down'),
     cause('gwa-up', 'llm'),
     cause('gwb-up', 'llm'),
-    notCause('ak-down', 'fleet'),
+    notCause('ac-down', 'fleet'),
     cause('llm', 'fleet'),
-    cause('ak-down', 'ak-rule'),
-    cause('ak-rule', 'src-page'),
+    cause('ac-down', 'ac-rule'),
+    cause('ac-rule', 'src-page'),
     cause('wd-rule', 'src-watchdog'),
     flow('src-page', 'app:alertmanager'),
     flow('src-watchdog', 'app:alertmanager'),
@@ -176,8 +181,11 @@ export const SERVICES: WorldShape = preset(
     flow('app:alertmanager', 'sent'),
     cause('sent', 'chat'),
     flow('sent', 'responder', ['fleet']),
-    flow('responder', 'resolved', ['!ak-down']),
+    flow('responder', 'resolved', ['!ac-down']),
     flow('responder', 'stuck'),
+    notCause('llm', 'gw-rule'),
+    cause('gw-rule', 'src-gw'),
+    flow('src-gw', 'app:alertmanager'),
   ],
 );
 

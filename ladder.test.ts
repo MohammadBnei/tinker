@@ -37,9 +37,19 @@ function run(world: WorldShape, ticks: number, presses: readonly Press[]): [Worl
 const NEAR: Record<string, [string, number, Press[]][]> = {
   'ladder-1': [['pressed at 2, looked at 4: not there yet', 4, [press(2)]]],
   'ladder-2': [['pressed, gate left shut', 10, [press(0)]]],
-  'ladder-3': [['pressed, light left on: it reaches the end', 10, [press(0)]]],
+  'ladder-3': [
+    ['pressed, light left on: it never waits at B', 10, [press(0)]],
+    ['light off and never back on: it never gets through', 15, [flip(0, 'light', false), press(0)]],
+    ['held only 2 ticks', 10, [flip(0, 'light', false), press(0), flip(2, 'light', true)]],
+    ['light off after the item passed', 10, [press(0), flip(3, 'light', false)]],
+    [
+      'light off a tick late: the item is already past B',
+      12,
+      [press(0), flip(2, 'light', false), flip(7, 'light', true)],
+    ],
+  ],
   'ladder-4': [['looked before it arrived', 5, [press(0)]]],
-  'ladder-5': [['first road opened: it takes the first exit', 10, [flip(0, 'first-open', true), press(0)]]],
+  'ladder-5': [['pressed, first exit left open: it takes the first exit', 10, [press(0)]]],
   'ladder-6': [
     ['three presses far apart: nothing waits', 40, [press(0), press(10), press(20)]],
     [
@@ -51,18 +61,31 @@ const NEAR: Record<string, [string, number, Press[]][]> = {
   ],
   'ladder-7': [['pressed, switch left off', 20, [press(0)]]],
   'ladder-8': [
+    ['red switch only: the fan runs, the lamp stays dark', 20, [press(0), flip(2, 'red', true)]],
+    ['both switches on', 20, [press(0), flip(2, 'red', true), flip(2, 'blue', true)]],
+    ['green only: the pump runs', 20, [press(0), flip(2, 'green', true)]],
+    [
+      'red tried first, then off and blue on',
+      20,
+      [press(0), flip(1, 'red', true), flip(3, 'red', false), flip(3, 'blue', true)],
+    ],
+  ],
+  'ladder-9': [
     ['two helpers off before', 10, [flip(0, 'h1', false), flip(0, 'h2', false), press(0)]],
     ['two helpers off after the item passed', 10, [press(0), flip(4, 'h1', false), flip(4, 'h2', false)]],
     ['one helper off after the item passed', 10, [press(0), flip(4, 'h1', false)]],
     ['no helper off', 10, [press(0)]],
   ],
-  'ladder-9': [['pressed, power left on', 10, [press(0)]]],
-  'ladder-10': [['pressed, heater left off', 10, [press(0)]]],
-  'ladder-11': [['one pod only', 10, [pod(0)]]],
-  'ladder-12': [['no new pod', 10, []]],
+  'ladder-10': [['pressed, power left on', 10, [press(0)]]],
+  'ladder-11': [['pressed, heater left off', 10, [press(0)]]],
+  'ladder-12': [['one pod only', 10, [pod(0)]]],
   'ladder-13': [['machine-1 back on before it is not ready', 20, [flip(1, 'up1', false), flip(2, 'up1', true)]]],
   'ladder-14': [['machine-1 back on in time', 20, [flip(1, 'up1', false), flip(2, 'up1', true)]]],
-  'ladder-15': [['machine-1 back on in time', 20, [flip(1, 'up1', false), flip(2, 'up1', true)]]],
+  'ladder-15': [
+    ['machine-1 back on in time', 20, [flip(1, 'up1', false), flip(2, 'up1', true)]],
+    ['machine-1 off only: the pods spread to machine-2 and machine-3', 20, [flip(1, 'up1', false)]],
+    ['machine-3 off once db has left', 20, [flip(1, 'up1', false), flip(6, 'up3', false)]],
+  ],
   'ladder-16': [['machine-1 back on in time', 20, [flip(1, 'up1', false), flip(2, 'up1', true)]]],
   'ladder-17': [
     ['machine-1 left off: prometheus-0 stays Terminating', 30, [flip(1, 'up1', false)]],
@@ -98,14 +121,29 @@ const NEAR: Record<string, [string, number, Press[]][]> = {
     ['looked before the eviction', 37, [flip(1, 'up-n1', false)]],
   ],
   'ladder-23': [
-    ['auth off and left off: the alert never resolves', 40, [flip(1, 'ak-up', false)]],
+    ['app off 2 ticks, back on: the rule never holds', 20, [flip(1, 'app-up', false), flip(3, 'app-up', true)]],
+  ],
+  'ladder-24': [
+    ['disk off only: the warning is dropped at null', 20, [flip(1, 'disk-up', false)]],
+    ['both facts off', 20, [flip(1, 'app-up', false), flip(1, 'disk-up', false)]],
+  ],
+  'ladder-25': [
+    ['app left off: the alert is stuck', 25, [flip(1, 'app-up', false)]],
+    ['app back on after the run ended', 25, [flip(1, 'app-up', false), flip(16, 'app-up', true)]],
+    ['app back on too soon: no alert at all', 25, [flip(1, 'app-up', false), flip(3, 'app-up', true)]],
+  ],
+  'ladder-26': [
+    ['auth off and left off: the alert never resolves', 40, [flip(1, 'ac-up', false)]],
     ['nothing turned off: no alert', 40, []],
   ],
 };
 
 describe('ladder', () => {
-  test('ladder-10 passes with the heater on, off, on: measured from the last on', () => {
-    const s = LADDER[9];
+  test('only ladder-1 auto-plays (watch): ladder-6 says "watch" but keeps the paused batch', () => {
+    expect(LADDER.filter((s) => s.watch).map((s) => s.id)).toEqual(['ladder-1']);
+  });
+  test('ladder-11 passes with the heater on, off, on: measured from the last on', () => {
+    const s = LADDER[10];
     const [world, log] = run(s.world, 12, [
       flip(0, 'heater', true),
       flip(1, 'heater', false),
@@ -122,6 +160,9 @@ describe('ladder', () => {
   });
   test("a step's choices hold their answer", () => {
     for (const s of LADDER) if (s.choices) expect(s.choices.options).toContain(s.choices.answer);
+  });
+  test('a step with a question says to answer it: Done needs the answer too', () => {
+    expect(LADDER.filter((s) => s.choices && !/answer the question/.test(s.task)).map((s) => s.id)).toEqual([]);
   });
   for (const [i, s] of LADDER.entries()) {
     test(`${s.id} ${s.title}: parses, unsolved at the start`, () => {

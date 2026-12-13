@@ -1,8 +1,14 @@
 {
-  "row": "machine-1 off at 1: one pod to machine-2, one to machine-3",
+  "row": "machine-3 off at 0, machine-1 off at 1: both pods go to machine-2, the one ready machine",
   "preset": "ladder-15",
-  "ticks": 8,
+  "ticks": 9,
   "presses": [
+    {
+      "at": 0,
+      "target": "up3",
+      "actor": "owner",
+      "set": false
+    },
     {
       "at": 1,
       "target": "up1",
@@ -11,15 +17,17 @@
     }
   ],
   "events": [
+    "1 up3 off by owner",
     "2 up1 off by owner",
+    "4 nr3 on by up3@1",
     "5 nr1 on by up1@2",
     "6 db@1 departs m1>pending",
     "6 web@1 departs m1>pending",
     "7 db@1 at pending",
     "7 web@1 at pending",
     "7 db@1 departs pending>m2",
-    "7 web@1 departs pending>m3",
+    "7 web@1 departs pending>m2",
     "8 db@1 at m2",
-    "8 web@1 at m3"
+    "8 web@1 at m2"
   ]
 }

@@ -18,19 +18,19 @@
   ],
   "events": [
     "2 pg-up off by owner",
-    "3 ak-down on by pg-up",
-    "4 fleet off by ak-down",
-    "6 ak-rule on by ak-down@3",
-    "7 auth-down@1 spawned at src-page by ak-rule",
+    "3 ac-down on by pg-up",
+    "4 fleet off by ac-down",
+    "6 ac-rule on by ac-down@3",
+    "7 auth-down@1 spawned at src-page by ac-rule",
     "7 auth-down@1 departs src-page>app:alertmanager",
     "8 auth-down@1 at app:alertmanager",
     "11 auth-down@1 departs app:alertmanager>sent",
     "12 auth-down@1 at sent",
     "13 chat(auth-down@1) on by sent",
     "15 pg-up on by owner",
-    "16 ak-down off by pg-up",
-    "17 fleet on by ak-down",
-    "17 ak-rule off by ak-down",
+    "16 ac-down off by pg-up",
+    "17 fleet on by ac-down",
+    "17 ac-rule off by ac-down",
     "18 auth-down@1 departs sent>responder",
     "19 auth-down@1 at responder",
     "22 auth-down@1 departs responder>resolved",
@@ -42,8 +42,8 @@
     "14": {
       "auth-down": [
         "#auth-down waits at sent since 12 for fleet",
-        "fleet off at 4 by ak-down",
-        "ak-down on at 3 by pg-up",
+        "fleet off at 4 by ac-down",
+        "ac-down on at 3 by pg-up",
         "pg-up off at 2 by owner"
       ]
     }

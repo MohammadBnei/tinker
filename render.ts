@@ -66,6 +66,10 @@ const BAR_HALF = 0.9; // half the width of a clear link's bar-end
 const PULSE_MS = 300; // how long a thing swells once after its token arrives
 const PULSE_GROW = 0.25; // how much it swells, at the peak
 const PARK_SHIFT = 2.4; // world units a parked token waits out from its wait's centre
+/** A group's plate (setGroups): world units round each member's arc, its corners' radius and their segments. */
+const PLATE_PAD = 0.9;
+const PLATE_CORNER = 1.2;
+const PLATE_ARC = 4;
 export const TOKEN_SIZE = 4; // world units: the token is the hero, bigger than a link is thick
 const REPLAY_TOKEN_SIZE = 2.4; // world units: the old `/` page's replay tokens, under the marks
 // Items at a node sit on it, stacked (Mini Metro queues its passengers at their station): at most STACK_SHOWN
@@ -97,7 +101,7 @@ const TOY_URL: Readonly<Record<string, string>> = {
   'timer.glb': timerGlb,
   'verdict.glb': verdictGlb,
 };
-const TOY_CAP = 30; // the triangle budget: at most 870 each, 30 on screen
+export const TOY_CAP = 30; // the triangle budget: at most 870 each, 30 on screen
 const TOY_SIZE = 3.2;
 const TOY_GROUND = -0.9;
 const TOY_MIN_PX = 34; // CSS px: a zoomed-out phone (412 px wide) still reads a toy, never a speck
@@ -183,6 +187,16 @@ export interface SpikeRenderer {
    * not, so a fold opening or closing never moves the camera.
    */
   setFolded(ids: ReadonlySet<string>): void;
+  /**
+   * items.html: groups of marks that serve one place (a machine: its slot, its timers, its switch), each drawn on one
+   * faint plate under its parts. Folded marks are left out of a plate's extent; a drag or a refresh redraws it.
+   */
+  setGroups(groups: readonly (readonly string[])[]): void;
+  /**
+   * The screen point under group i's plate where its name hangs: the middle of its edge nearest the screen's bottom;
+   * null when it is empty or behind the camera.
+   */
+  groupAnchor(i: number, out?: { x: number; y: number }): { x: number; y: number } | null;
   /** items.html: a mark's toy (theme.ts skinOf) by mark id; a mark in it draws its toy, once loaded, not its form. */
   setSkins(skins: Readonly<Record<string, IconId>>): void;
   /**
@@ -628,6 +642,27 @@ export function createSpikeRenderer(
   );
   groundMesh.frustumCulled = false;
   scene.add(groundMesh);
+  // items.html: a group's plate (setGroups): a faint flat rounded rectangle under its parts, as a board game's tile or
+  // a Factorio building's footprint holds its parts together (play-test round 5: a machine read as three loose
+  // objects on a phone). Under everything (drawn first, no depth write), so it never hides a mark or a link.
+  const plateMaterial = { color: LINK_NEUTRAL, transparent: true, depthWrite: false };
+  const plateFill = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ ...plateMaterial, opacity: 0.08, side: THREE.DoubleSide }),
+  );
+  const plateEdge = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ ...plateMaterial, opacity: 0.4 }),
+  );
+  for (const m of [plateFill, plateEdge]) {
+    m.frustumCulled = false;
+    m.renderOrder = -1;
+    scene.add(m);
+  }
+  type Plate = { x0: number; x1: number; z0: number; z1: number; y: number };
+  let groups: readonly (readonly string[])[] = [];
+  /** Each group's plate on the ground (world units), or null with no drawn member. */
+  const plates: (Plate | null)[] = [];
   // Each wait's vertex range in the ground mesh, so frame() can recolour only its arc.
   const waitArcs: { id: string; from: number; to: number }[] = [];
 
@@ -736,6 +771,131 @@ export function createSpikeRenderer(
     rebuildLinks();
     updateLockMarkers();
     syncRooms();
+    rebuildPlates();
+  }
+
+  /** The plates' extents and vertices: each member's arc radius and PLATE_PAD round it, corners rounded. */
+  const PLATE_RING = 4 * (PLATE_ARC + 1); // the outline's points: four quarter circles
+  /**
+   * Run on every drag move (moveMark): the extents land in the plates' own objects and the vertices in the geometry's
+   * Float32Arrays, in place; new arrays only when the count of drawn plates changes (a fold, setGroups).
+   */
+  function rebuildPlates(): void {
+    let live = 0;
+    for (let g = 0; g < groups.length; g++) {
+      let x0 = Number.POSITIVE_INFINITY;
+      let x1 = Number.NEGATIVE_INFINITY;
+      let z0 = Number.POSITIVE_INFINITY;
+      let z1 = Number.NEGATIVE_INFINITY;
+      let y = Number.POSITIVE_INFINITY;
+      for (const id of groups[g]) {
+        const t = world.thing(id);
+        if (!t || foldedIds.has(id)) continue;
+        const p = lay.position(id);
+        const size = sizeOf(t);
+        const r = 1.75 * size + PLATE_PAD; // a timer's arc reaches 1.75 × size
+        x0 = Math.min(x0, p.x - r);
+        x1 = Math.max(x1, p.x + r);
+        z0 = Math.min(z0, p.z - r);
+        z1 = Math.max(z1, p.z + r);
+        y = Math.min(y, p.y - 0.9 * size - 0.05); // just under the arcs, which sit at 0.9 × size down
+      }
+      if (!Number.isFinite(y)) {
+        plates[g] = null;
+        continue;
+      }
+      const plate = plates[g];
+      if (plate) {
+        plate.x0 = x0;
+        plate.x1 = x1;
+        plate.z0 = z0;
+        plate.z1 = z1;
+        plate.y = y;
+      } else plates[g] = { x0, x1, z0, z1, y };
+      live++;
+    }
+    plates.length = groups.length;
+    const fill = plateArray(plateFill.geometry, live * PLATE_RING * 9);
+    const edge = plateArray(plateEdge.geometry, live * PLATE_RING * 6);
+    let f = 0;
+    let e = 0;
+    for (const p of plates) {
+      if (!p) continue;
+      // The outline: four quarter circles of PLATE_CORNER, PLATE_ARC segments each; the fill: a fan from the middle.
+      const mx = (p.x0 + p.x1) / 2;
+      const mz = (p.z0 + p.z1) / 2;
+      for (let k = 0; k < PLATE_RING; k++) {
+        const n = (k + 1) % PLATE_RING;
+        const ax = ringX(p, k);
+        const az = ringZ(p, k);
+        const bx = ringX(p, n);
+        const bz = ringZ(p, n);
+        fill[f++] = mx;
+        fill[f++] = p.y;
+        fill[f++] = mz;
+        fill[f++] = ax;
+        fill[f++] = p.y;
+        fill[f++] = az;
+        fill[f++] = bx;
+        fill[f++] = p.y;
+        fill[f++] = bz;
+        edge[e++] = ax;
+        edge[e++] = p.y;
+        edge[e++] = az;
+        edge[e++] = bx;
+        edge[e++] = p.y;
+        edge[e++] = bz;
+      }
+    }
+  }
+  /** The outline's k-th point: corner c = k / (PLATE_ARC + 1), from x1 z1 anticlockwise, each a quarter circle. */
+  function ringAngle(k: number): number {
+    const c = Math.floor(k / (PLATE_ARC + 1));
+    return (c * Math.PI) / 2 + ((k % (PLATE_ARC + 1)) / PLATE_ARC) * (Math.PI / 2);
+  }
+  function ringX(p: Plate, k: number): number {
+    const c = Math.floor(k / (PLATE_ARC + 1));
+    return (c === 0 || c === 3 ? p.x1 - PLATE_CORNER : p.x0 + PLATE_CORNER) + PLATE_CORNER * Math.cos(ringAngle(k));
+  }
+  function ringZ(p: Plate, k: number): number {
+    const c = Math.floor(k / (PLATE_ARC + 1));
+    return (c < 2 ? p.z1 - PLATE_CORNER : p.z0 + PLATE_CORNER) + PLATE_CORNER * Math.sin(ringAngle(k));
+  }
+  /** A plate geometry's position array of `length` floats, reused while its length holds, marked for upload. */
+  function plateArray(geometry: THREE.BufferGeometry, length: number): Float32Array {
+    let attr = geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (!attr || attr.array.length !== length) {
+      attr = new THREE.BufferAttribute(new Float32Array(length), 3);
+      attr.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('position', attr);
+    }
+    attr.needsUpdate = true;
+    return attr.array as Float32Array;
+  }
+  let anchorBest = 0;
+  /** One edge's middle projected; kept in `out` when lower on screen than anchorBest. False: behind the camera. */
+  function edgeMid(x: number, y: number, z: number, out: { x: number; y: number }): boolean {
+    boxCorner.set(x, y, z).project(camera);
+    if (boxCorner.z > 1) return false;
+    const sy = (-boxCorner.y * 0.5 + 0.5) * canvasH;
+    if (sy > anchorBest) {
+      anchorBest = sy;
+      out.x = (boxCorner.x * 0.5 + 0.5) * canvasW;
+      out.y = sy;
+    }
+    return true;
+  }
+  /** The middle of a plate's edge nearest the bottom of the screen (its four edges' middles, projected). */
+  function groupAnchor(i: number, out = { x: 0, y: 0 }): { x: number; y: number } | null {
+    const p = plates[i];
+    if (!p) return null;
+    const mx = (p.x0 + p.x1) / 2;
+    const mz = (p.z0 + p.z1) / 2;
+    // Unrolled (no array or closure per call): the four edges' middles.
+    anchorBest = Number.NEGATIVE_INFINITY;
+    if (!edgeMid(mx, p.y, p.z0, out) || !edgeMid(mx, p.y, p.z1, out)) return null;
+    if (!edgeMid(p.x0, p.y, mz, out) || !edgeMid(p.x1, p.y, mz, out)) return null;
+    return out;
   }
 
   // The cheap path: only the opacity write. Colours land in frame(), where the 3 Hz clamp can let
@@ -989,6 +1149,7 @@ export function createSpikeRenderer(
       ground.needsUpdate = true;
     } else rebuildGround();
     syncRooms();
+    rebuildPlates();
   }
 
   function updateLockMarkers(): void {
@@ -1616,7 +1777,9 @@ export function createSpikeRenderer(
     const side = bar?.id === 'bar' ? 16 : 56;
     const left = side;
     const right = canvasW - side;
-    const top = hud + (bar?.id === 'bar' && camera.aspect < 1 ? 60 : 36); // a phone: room for the top row's labels
+    // Room for the top row's labels (items.html's too, a desktop's included: round 7, a top switch's label stood over
+    // the bar); the old `/` page keeps its 36 px.
+    const top = hud + (bar?.id === 'bar' ? 60 : 36);
     const low = Math.max(bottom - 12, top + 40);
     const pts = things.flatMap((t) => {
       const p = lay.position(t.id);
@@ -1657,27 +1820,19 @@ export function createSpikeRenderer(
       }
       return { x0, x1, y0, y1 };
     }
-    // Bisect the nearest distance that fits, then slide the target to centre the box in the room;
-    // two rounds, as the slide changes the fit a little.
+    // Bisect the nearest distance at which the box, slid to the centre of its room, fits. The slide is found at each
+    // distance tried (play-test round 7: one slide, found at a far distance and kept for the near ones, held a desktop's
+    // map to a postage stamp under a tall lesson plate: the room's centre is far below the screen's).
     let tx = cx;
     let tz = cz;
     let distance = 60;
-    // A phone whose fit is held by the width (the map leaves the screen's lower part empty) looks steeper, up to
-    // PHONE_PITCH_MAX, so its rows spread down the tall axis and their labels get room (round 3: a crowded phone map
-    // over an empty lower third).
-    for (;;) {
-      for (let round = 0; round < 2; round++) {
-        let near = 6;
-        let far = 600;
-        for (let i = 0; i < 24; i++) {
-          const mid = (near + far) / 2;
-          const bb = bounds(tx, tz, mid);
-          if (bb.x0 >= left && bb.x1 <= right && bb.y0 >= top && bb.y1 <= low) far = mid;
-          else near = mid;
-        }
-        distance = far;
-        const bb = bounds(tx, tz, distance);
-        const perPx = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / canvasH;
+    /** The target that centres the box in its room at distance d (three slides: each changes the box a little). */
+    function centred(d: number): { x: number; z: number } {
+      let x = cx;
+      let z = cz;
+      const perPx = (2 * d * Math.tan((camera.fov * Math.PI) / 360)) / canvasH;
+      for (let round = 0; round < 3; round++) {
+        const bb = bounds(x, z, d);
         const dx = ((bb.x0 + bb.x1) / 2 - (left + right) / 2) * perPx;
         // Centred in its room: a phone's map held by its width leaves room above and below it, and its top row's
         // labels need the room above as much as the bottom row's (play-test round 4: the services' top labels
@@ -1685,20 +1840,35 @@ export function createSpikeRenderer(
         const dy = (((bb.y0 + bb.y1) / 2 - (top + low) / 2) * perPx) / sinP;
         // Screen right is +x (landscape) or -z (portrait); screen down is toward the camera.
         if (portrait) {
-          tz -= dx;
-          tx += dy;
+          z -= dx;
+          x += dy;
         } else {
-          tx += dx;
-          tz += dy;
+          x += dx;
+          z += dy;
         }
       }
+      return { x, z };
+    }
+    // A phone whose fit is held by the width (the map leaves the screen's lower part empty) looks steeper, up to
+    // PHONE_PITCH_MAX, so its rows spread down the tall axis and their labels get room (round 3: a crowded phone map
+    // over an empty lower third).
+    for (;;) {
+      let near = 6;
+      let far = 600;
+      for (let i = 0; i < 24; i++) {
+        const mid = (near + far) / 2;
+        const c = centred(mid);
+        const bb = bounds(c.x, c.z, mid);
+        if (bb.x0 >= left && bb.x1 <= right && bb.y0 >= top && bb.y1 <= low) far = mid;
+        else near = mid;
+      }
+      distance = far;
+      ({ x: tx, z: tz } = centred(distance));
       const bb = bounds(tx, tz, distance);
       if (!phonePortrait || pitch >= PHONE_PITCH_MAX || bb.y1 - bb.y0 >= 0.85 * (low - top)) break;
       pitch = Math.min(PHONE_PITCH_MAX, pitch + PHONE_PITCH_STEP);
       cosP = Math.cos(pitch);
       sinP = Math.sin(pitch);
-      tx = cx;
-      tz = cz;
     }
     camera.position.set(portrait ? tx + distance * cosP : tx, distance * sinP, portrait ? tz : tz + distance * cosP);
     controls.target.set(tx, 0, tz);
@@ -1805,6 +1975,11 @@ export function createSpikeRenderer(
       foldedIds = ids;
       refresh();
     },
+    setGroups(next) {
+      groups = next;
+      rebuildPlates();
+    },
+    groupAnchor,
     setNodeStates(states, fill) {
       nodeStates = states;
       waitFills = fill;

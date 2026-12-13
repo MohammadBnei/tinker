@@ -60,7 +60,7 @@ One Bun server (`server.ts`) owns one world, its clock and the tool table; pages
 together. Agents call MCP tools over HTTP, pages connect over WebSocket, and every page shows the
 same world.
 
-- Open `http://localhost:4518` on your machine and `http://<your-lan-ip>:4518` on a phone. Each page
+- Open `http://localhost:4518` (only this machine can reach the server). Each page
   probes `GET /live`, opens `GET /ws`, and shows the HUD badge **🌐 live · N clients** when it is
   connected (or **🌐 reconnecting…** and retries every 2 s after a drop).
 - Add an MCP client to the same world, for example Claude Code:
@@ -371,14 +371,15 @@ all four corpora. Nothing in the sandbox calls it yet.
 
 ## Learning ladder
 
-`ladder.ts` holds twenty-three fixture worlds (`ladder-1` … `ladder-23`), each adding one concept with a task, a
+`ladder.ts` holds twenty-six fixture worlds (`ladder-1` … `ladder-26`), each adding one concept with a task, a
 plain intro, an answer and a `check(world, log)`: one item, a gate, a switch that starts on, a timer, two exits, room,
-a why chain, 2 of 3, NOT, a wait; then in pod words: pods and machines (the words only), pods already running, a
-machine not ready, pods moving, spreading (least-loaded), a pinned pod, Terminating, quorum, 10 s a tick, the
-toleration, etcd on the control planes, the full cluster, and a last step that hands over to services. Every task is
+a condition, a why chain, 2 of 3, NOT, a wait; then in pod words: pods and machines (the words only), a machine not
+ready, pods moving, spreading (least-loaded), a pinned pod, Terminating, quorum, 10 s a tick, the toleration, etcd on
+the control planes, the full cluster; then the alerting run: a rule fires an alert, the router sends or drops it, the
+responder resolves it; and a last step that hands over to services. Every task is
 an action: the check reads only the world and the log, never the page. A step may carry `choices`,
 `{ question, options, answer }` with `answer` one of `options`, for a question no action can show (a count read off
-the clock, steps 4 and 19); a page may ask it as a multiple choice, and the check never reads it. They are built from
+the clock, steps 4, 15 and 19); a page may ask it as a multiple choice, and the check never reads it. They are built from
 `worlds.ts`, the preset worlds and their builders (the engine, `world.ts`, exports none). Each step's canonical
 solution is a story under `scenarios/ladder/`, which `ladder.test.ts` replays and checks, with at least one near miss
 per step that must not pass. A page lists them with `{ ...WORLD_PRESETS, ...LADDER_PRESETS }`.

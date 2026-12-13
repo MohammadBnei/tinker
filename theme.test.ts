@@ -2,7 +2,8 @@
 // every rule; it gives the same looks the page drew before it existed; each rule catches what it is for.
 
 import { describe, expect, test } from 'bun:test';
-import { checkTheme, KEY_SLOTS, keySlot, NODE_STATES, type Theme } from './present';
+import { LADDER_PRESETS } from './ladder';
+import { checkTheme, KEY_SLOTS, keySlot, NODE_STATES, present, type Theme } from './present';
 import {
   BACKGROUND,
   checkIdentity,
@@ -13,12 +14,16 @@ import {
   NEUTRAL_LIT,
   NEUTRAL_UNLIT,
   NODE_STATE_HUE,
+  pausedStatus,
   SANDBOX_THEME,
   STATUS_GLYPH,
   STATUS_HUE,
   skinOf,
+  statusCuts,
+  steadyStatus,
   themeFor,
 } from './theme';
+import { OWNER, step, type Wish, type WorldEvent } from './world';
 import { WORLD_PRESETS } from './worlds';
 
 /** The sandbox theme with `edit` applied to a deep copy. */
@@ -48,7 +53,7 @@ describe('the sandbox theme', () => {
       'notready-n1': 'stopwatch',
       'up-n1': undefined, // a switch keeps its form
     });
-    expect(icons('services')).toMatchObject({ 'pg-up': 'database', 'ak-up': 'shield', 'app:alertmanager': 'bell' });
+    expect(icons('services')).toMatchObject({ 'pg-up': 'database', 'ac-up': 'shield', 'app:alertmanager': 'bell' });
     expect(icons('fleet-loop')).toMatchObject({ you: 'person', merge: 'gate', fix: 'gate', ci: 'stopwatch' });
   });
 
@@ -219,5 +224,118 @@ describe('checkTheme', () => {
     });
     expect(checkTheme(t, world)).toEqual(['words.nowhere: not an id or a name', 'words.ci: empty']);
     expect(checkTheme(t)).toEqual(['words.ci: empty']);
+  });
+});
+
+/**
+ * Every status line a preset shows in a run: its presses at the start, its first switch off at tick 10, its second at
+ * 40, the first back on at 80 (the page's own words).
+ */
+function realStatuses(): [string, string][] {
+  const out: [string, string][] = [];
+  const opts = { frac: 0, words: SANDBOX_THEME.words };
+  for (const [name, start] of Object.entries({ ...WORLD_PRESETS, ...LADDER_PRESETS })) {
+    let world = start;
+    const log: WorldEvent[] = [];
+    const presses = world.nodes.filter((n) => n.behaviour === 'press').map((n) => n.id);
+    const switches = present(world, [], opts).nodes.flatMap((n) => (n.switch ? [n.id] : []));
+    const seen = new Set<string>();
+    for (let t = 0; t < 120; t++) {
+      const wishes: Wish[] = t < 3 ? presses.map((target) => ({ target, actor: OWNER })) : [];
+      const flip = ({ 10: 0, 40: 1, 80: 0 } as Record<number, number>)[t];
+      const sw = flip === undefined ? undefined : switches[flip];
+      if (sw) wishes.push({ target: sw, actor: OWNER, set: t === 80 });
+      const r = step(world, wishes);
+      world = r.world;
+      log.push(...r.events);
+      seen.add(present(world, log, opts).status);
+    }
+    for (const s of seen) out.push([name, s]);
+  }
+  return out;
+}
+/** A line's sentences (never a fact) and its count: what a cut keeps and what its `+N more` says. */
+const parse = (t: string): { sentences: string[]; more: number } => {
+  const pieces = t.split('; ').flatMap((c) => c.split(/ · (?=(?:on|off): |…$)/));
+  const more = pieces.map((p) => p.match(/^\+(\d+) more$/)).find(Boolean);
+  return {
+    sentences: pieces.filter((p) => !/^\+\d+ more$|^(?:on|off): |^…$/.test(p)),
+    more: more ? Number(more[1]) : 0,
+  };
+};
+
+describe('steadyStatus: the live region holds no running count', () => {
+  test.each([
+    ['#1 in oven (2 of 3)', '#1 in oven (counting to 3)'],
+    ['node-1 NotReady 4 of 5 ticks', 'node-1 NotReady counting to 5 ticks'],
+    // a label's own "k of n" is words, not a count (play-test round 6, ladder 18)
+    [
+      '#db waits at machine-2 until quorum: 2 of 3 online is on again',
+      '#db waits at machine-2 until quorum: 2 of 3 online is on again',
+    ],
+    ['model-gateway up (1 of 2 replicas) is off', 'model-gateway up (1 of 2 replicas) is off'],
+  ])('%s', (text, said) => {
+    expect(steadyStatus(text)).toBe(said);
+  });
+});
+
+describe('pausedStatus: a paused line never says moving', () => {
+  const real = realStatuses().map(([, s]) => s);
+  test('present.ts still words a moving item "#N moving A → B" (the phrase pausedStatus rewrites)', () => {
+    expect(real.some((s) => /#\S+ moving \S.* → /.test(s))).toBe(true);
+  });
+  test('every real line, paused, has no "moving" left', () => {
+    for (const s of real) expect(pausedStatus(s)).not.toContain(' moving ');
+  });
+  test('the exact words', () => {
+    expect(pausedStatus('#1 moving source → a')).toBe('paused · #1 between source → a');
+  });
+});
+
+describe('statusCuts: the phone status line, cut per sentence', () => {
+  test.each([
+    [
+      // ladder 18 (play-test round 5): two pods and two facts said "+3 more"
+      '#db rests at machine-2 until machine-2 online goes off; #web rests at machine-2 until machine-2 online goes off · on: machine-1 not ready · off: machine-1 online',
+      '#db rests at machine-2 until machine-2 online goes off; +1 more',
+    ],
+    ['#1 moving B → end; #2 moving B → end; +1 more', '#1 moving B → end; +2 more'],
+    [
+      'on: control-2 not ready, control-2 toleration over · off: control-2 online',
+      'on: control-2 not ready, control-2 toleration over · …',
+    ],
+    // A sentence or a prompt that starts with "on: " is no fact: facts follow ` · ` in the last chunk only.
+    ['on: air sign waits; #2 moving A → B · off: B online', 'on: air sign waits; +1 more'],
+    [
+      'waiting for you at gate · on: approve (#1); #2 moving A → B; #3 moving B → C · off: B online',
+      'waiting for you at gate · on: approve (#1); +2 more',
+    ],
+  ])('%s', (text, cut) => {
+    expect(statusCuts(text)).toContain(cut);
+  });
+
+  const real = realStatuses();
+  test('the real lines of every preset: many, with counts and facts', () => {
+    expect(real.length).toBeGreaterThan(200);
+    expect(real.some(([, s]) => s.includes(' · on: '))).toBe(true);
+    expect(real.some(([, s]) => /\+\d+ more/.test(s))).toBe(true);
+  });
+  test('every cut keeps whole sentences in order, and counts exactly the hidden ones', () => {
+    const bad: string[] = [];
+    for (const [name, text] of real) {
+      const whole = parse(text);
+      const total = whole.sentences.length + whole.more;
+      const cuts = statusCuts(text);
+      if (cuts[0] !== text) bad.push(`${name}: first cut is not the line`);
+      for (const c of cuts.slice(1)) {
+        const p = parse(c);
+        const kept = p.sentences.length;
+        // A word cut (` … `) shortens the first sentence only; every other kept sentence is whole and in place.
+        const same = p.sentences.every((s, i) => s === whole.sentences[i] || (i === 0 && s.includes(' … ')));
+        const counted = whole.sentences.length ? total - kept : whole.more;
+        if (!same || p.more !== counted) bad.push(`${name}: "${c}" from "${text}"`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

@@ -1,0 +1,23 @@
+{
+  "row": "app off at 1: AppDown is routed at once and sent to chat",
+  "preset": "ladder-24",
+  "ticks": 12,
+  "presses": [
+    {
+      "at": 1,
+      "target": "app-up",
+      "actor": "owner",
+      "set": false
+    }
+  ],
+  "events": [
+    "2 app-up off by owner",
+    "5 app-rule on by app-up@2",
+    "6 app-down@1 spawned at src-app by app-rule",
+    "6 app-down@1 departs src-app>am",
+    "7 app-down@1 at am",
+    "7 app-down@1 departs am>sent",
+    "8 app-down@1 at sent",
+    "9 chat(app-down@1) on by sent"
+  ]
+}

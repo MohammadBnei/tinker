@@ -103,7 +103,7 @@ const ID_SKINS: Readonly<Record<string, IconId>> = {
   'node:node-3': 'server',
   'node:gpu-node': 'server',
   'pg-up': 'database',
-  'ak-up': 'shield',
+  'ac-up': 'shield',
   'gwa-up': 'box',
   'gwb-up': 'box',
   'src-page': 'bell',
@@ -278,3 +278,62 @@ export const GLYPH_ICON: Readonly<Record<string, { name: string; svg: string }>>
     svg: '<circle cx="8" cy="8" r="6.5"/><path d="M6 6.2a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.3v.5"/><circle cx="8" cy="11.8" r=".6" fill="currentColor"/>',
   },
 };
+
+/**
+ * The status line for the live region (items.ts show): each running count, a timer's "(k of n)" or a wait's "k of n
+ * ticks" (present.ts statusText), reads "counting to n", so a tick alone says nothing new. A label's own words are
+ * kept (play-test round 6: "quorum: 2 of 3 online" read "quorum: counting to 3 online").
+ */
+export const steadyStatus = (text: string): string => text.replace(/\b\d+ of (\d+)(\)| ticks\b)/g, 'counting to $1$2');
+
+/**
+ * The status line while paused (items.ts headline): it opens with "paused", and an item between two marks is
+ * "between" them, never "moving" (play-test round 7). It rewrites present.ts statusText's exact phrase
+ * `#N moving A → B`; theme.test.ts pins that phrase, so a rewording there fails loudly.
+ * ponytail: a rewrite of the library's words; the real fix is a `paused` option on present() that words it itself.
+ */
+export const pausedStatus = (text: string): string => `paused · ${text.replace(/ moving (?=\S.* → )/g, ' between ')}`;
+
+/**
+ * The status line's cuts for a phone, longest first (items.ts fitStatus shows the first that fits two lines). The
+ * line is present.ts statusText's: sentences joined by `; `, maybe a `+N more` of its own, then the facts that
+ * differ from the start, each after ` · ` (`on: …`, `off: …`). A ` · ` inside a sentence ("no item yet · press
+ * start") is part of it. Sentences stay whole, in order; `+N more` counts the hidden sentences and present.ts' own
+ * count, never a fact (play-test round 5: "+3 more" with two pods). Hidden facts read `· …` when no count says the
+ * line goes on. Last, the first sentence keeps its first two words and its end ("… is off"), dropping words between.
+ */
+export function statusCuts(text: string): string[] {
+  // ponytail: facts are read back from the joined line. A fact is a piece after ` · ` in the last `; ` chunk only, never
+  // a chunk's start, so a label or prompt that starts with "on: " stays a sentence; a prompt after ` · ` in the last
+  // chunk can still be misread. The real fix: present.ts exports the parts (sentences, count, facts) and this reads
+  // them (a later library PR).
+  const sentences: string[] = [];
+  const facts: string[] = [];
+  let extra = 0;
+  const chunks = text.split('; ');
+  chunks.forEach((chunk, i) => {
+    const pieces = i === chunks.length - 1 ? chunk.split(/ · (?=(?:on|off): )/) : [chunk];
+    pieces.forEach((piece, j) => {
+      const more = piece.match(/^\+(\d+) more$/);
+      if (more) extra += Number(more[1]);
+      else if (j > 0) facts.push(piece);
+      else sentences.push(piece);
+    });
+  });
+  // A line of facts only: its first fact is its first piece, so it stands as a sentence and nothing is counted.
+  const units = sentences;
+  const rest = facts;
+  /** `body` (the first k units, or a cut of the first), the count of the hidden sentences, f facts, or `· …`. */
+  const line = (body: string, k: number, f: number): string => {
+    const hidden = (sentences.length ? sentences.length - k : 0) + extra;
+    const kept = rest.slice(0, f).map((x) => ` · ${x}`);
+    return `${body}${hidden ? `; +${hidden} more` : ''}${kept.join('')}${f < rest.length && !hidden ? ' · …' : ''}`;
+  };
+  const cuts = [text];
+  for (let f = rest.length - 1; f >= 0; f--) cuts.push(line(units.join('; '), units.length, f));
+  for (let k = units.length - 1; k >= 1; k--) cuts.push(line(units.slice(0, k).join('; '), k, 0));
+  const words = (units[0] ?? '').split(' ');
+  for (let k = words.length - 3; k > 0; k--)
+    cuts.push(line(`${words.slice(0, 2).join(' ')} … ${words.slice(-k).join(' ')}`, 1, 0));
+  return [...new Set(cuts)];
+}

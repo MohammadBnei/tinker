@@ -1,0 +1,42 @@
+{
+  "row": "app off at 1; chat pinged at 12, app back on at 13: the responder finds it running and resolves the alert",
+  "preset": "ladder-25",
+  "ticks": 20,
+  "presses": [
+    {
+      "at": 1,
+      "target": "app-up",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 12,
+      "target": "app-up",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "events": [
+    "2 app-up off by owner",
+    "5 app-rule on by app-up@2",
+    "6 app-down@1 spawned at src-app by app-rule",
+    "6 app-down@1 departs src-app>am",
+    "7 app-down@1 at am",
+    "10 app-down@1 departs am>sent",
+    "11 app-down@1 at sent",
+    "12 chat(app-down@1) on by sent",
+    "12 app-down@1 departs sent>responder",
+    "13 app-down@1 at responder",
+    "13 app-up on by owner",
+    "14 app-rule off by app-up",
+    "16 app-down@1 departs responder>resolved",
+    "17 app-down@1 at resolved",
+    "17 app-down@1 ended win",
+    "17 chat(app-down@1) off by ended"
+  ],
+  "why": {
+    "20": {
+      "app-down": ["#app-down at resolved since 17, from responder at 16 via app-up", "app-up on at 13 by owner"]
+    }
+  }
+}

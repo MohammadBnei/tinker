@@ -132,7 +132,7 @@ describe('scope (R3)', () => {
     expect([c.quorum, c['up-n1'], c['notready-n1'], c['evict-n1']]).toEqual(['world', 'world', 'world', 'world']);
     expect([c['node:node-1'], c.pending, c['src-pod'], c['term-n1']]).toEqual(['item', 'item', 'item', 'item']);
     const s = scopeOf(SERVICES);
-    expect([s['ak-down'], s.llm, s.fleet, s['ak-rule'], s['wd-rule']]).toEqual([
+    expect([s['ac-down'], s.llm, s.fleet, s['ac-rule'], s['wd-rule']]).toEqual([
       'world',
       'world',
       'world',
@@ -159,7 +159,7 @@ describe('the baseline (R4)', () => {
     const on = (...ids: string[]) => ids.map((node) => ({ node, key: '', since: 0 }));
     // The healthy switches hold; quorum reads them, and each NotReady (a wait over NOT online) does not hold.
     expect(baseline(CLUSTER)).toEqual(on('quorum', 'up-n1', 'up-n2', 'up-n3', 'up-gpu'));
-    expect(baseline(SERVICES)).toEqual(on('pg-up', 'ak-up', 'gwa-up', 'gwb-up', 'llm', 'fleet'));
+    expect(baseline(SERVICES)).toEqual(on('pg-up', 'ac-up', 'gwa-up', 'gwb-up', 'llm', 'fleet'));
     expect(baseline(FLEET_LOOP)).toEqual([]);
     expect(baseline(DEPLOY)).toEqual([]);
   });
@@ -381,8 +381,8 @@ describe('eventLine (the Events table)', () => {
       '14 refused merge 101@1: #101@1 was replaced by @2',
     ],
     [
-      { t: 'spawned', tick: 7, key: 'auth-down@1', at: 'src-page', by: { node: 'ak-rule', key: '', tick: 6 } },
-      '7 auth-down@1 spawned at src-page by ak-rule',
+      { t: 'spawned', tick: 7, key: 'auth-down@1', at: 'src-page', by: { node: 'ac-rule', key: '', tick: 6 } },
+      '7 auth-down@1 spawned at src-page by ac-rule',
     ],
     [
       {
@@ -390,10 +390,10 @@ describe('eventLine (the Events table)', () => {
         tick: 27,
         key: 'auth-down@2',
         at: 'src-page',
-        by: { node: 'ak-rule', key: '', tick: 26 },
+        by: { node: 'ac-rule', key: '', tick: 26 },
         again: true,
       },
-      '27 auth-down@2 spawned again at src-page by ak-rule',
+      '27 auth-down@2 spawned again at src-page by ac-rule',
     ],
     [{ t: 'arrived', tick: 8, key: 'auth-down@1', at: 'app:alertmanager' }, '8 auth-down@1 at app:alertmanager'],
     [{ t: 'ended', tick: 21, key: 'auth-down@1', outcome: 'fail' }, '21 auth-down@1 ended fail'],
@@ -852,17 +852,17 @@ describe('step: sources on a rise, push and revoke (PR 3)', () => {
     // database up off since 2 (the others on from the start): auth down since 3, the fleet off, the
     // rule on at 6.
     const down = [
-      { node: 'ak-up', key: '', since: 0 },
+      { node: 'ac-up', key: '', since: 0 },
       { node: 'gwa-up', key: '', since: 0 },
       { node: 'gwb-up', key: '', since: 0 },
-      { node: 'ak-down', key: '', since: 3 },
+      { node: 'ac-down', key: '', since: 3 },
       { node: 'llm', key: '', since: 0 },
-      { node: 'ak-rule', key: '', since: 6 },
+      { node: 'ac-rule', key: '', since: 6 },
     ];
     const risen = { ...SERVICES, tick: 6, claims: down };
     const a = step(risen, []);
     expect(a.events.map(eventLine)).toEqual([
-      '7 auth-down@1 spawned at src-page by ak-rule',
+      '7 auth-down@1 spawned at src-page by ac-rule',
       '7 auth-down@1 departs src-page>app:alertmanager',
     ]);
     expect(step(a.world, []).events.map(eventLine)).toEqual(['8 auth-down@1 at app:alertmanager']);
@@ -874,7 +874,7 @@ describe('step: sources on a rise, push and revoke (PR 3)', () => {
     };
     const b = step(again, []);
     expect(b.events.map(eventLine)).toEqual([
-      '7 auth-down@2 spawned at src-page by ak-rule',
+      '7 auth-down@2 spawned at src-page by ac-rule',
       '7 auth-down@2 departs src-page>app:alertmanager',
       '7 revoked auth-down@1: chat(auth-down@1)',
     ]);

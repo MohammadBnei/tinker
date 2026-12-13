@@ -1,8 +1,14 @@
 {
-  "row": "press at 0, first road shut: the item takes the second exit",
+  "row": "first exit off at 0, press at 0: the item takes the second exit",
   "preset": "ladder-5",
   "ticks": 3,
   "presses": [
+    {
+      "at": 0,
+      "target": "first-open",
+      "actor": "owner",
+      "set": false
+    },
     {
       "at": 0,
       "target": "start",
@@ -11,6 +17,7 @@
   ],
   "events": [
     "1 1@1 spawned at start by owner",
+    "1 first-open off by owner",
     "1 1@1 departs start>fork",
     "2 1@1 at fork",
     "2 1@1 departs fork>second",
@@ -19,7 +26,7 @@
   ],
   "why": {
     "3": {
-      "1": ["#1 at second since 3, from fork at 2 past first-open", "first-open never on"]
+      "1": ["#1 at second since 3, from fork at 2 past first-open", "first-open off at 1 by owner"]
     }
   }
 }

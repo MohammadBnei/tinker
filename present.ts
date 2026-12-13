@@ -87,6 +87,19 @@ export interface NodeView {
   count?: string;
   /** A gate (any or all) only: how many inputs it needs, `≥k` (any is `≥1`). */
   need?: string;
+  /** A gate only: `need` as a number, how many of `inputs` must read true. */
+  needs?: number;
+  /**
+   * A gate only: its cause inputs in link order, so a projector never reads the links for them: the input node
+   * (`id`, `label`), its cause link (`link`), whether the node holds now for the key `count` reads (`on`), and
+   * whether the link is a NOT (`not`: the input reads true while its node does not hold).
+   */
+  inputs?: { id: string; link: string; label: string; on: boolean; not: boolean }[];
+  /**
+   * A clock only: it holds on its pulse tick alone, every `every` ticks; `next` is the next pulse tick after now.
+   * Its detail says so (`pulses every 60 ticks, next at tick 90`), never `idle` between pulses.
+   */
+  pulse?: { every: number; next: number };
   /** A world state Thing only: the owner may switch it; `on` is whether it holds now. */
   switch?: { on: boolean };
   /** The node's one line for the list twin and its aria-label: `<label>: <detail>`. */
@@ -156,8 +169,15 @@ const baseOf = (world: WorldShape): Set<string> => new Set(baseline(world).map((
 interface Facts {
   counts: Record<string, [number, number]>;
   base: Set<string>;
+  /** The keys of the items not ended. */
+  live: string[];
 }
-const factsOf = (world: WorldShape): Facts => ({ counts: countsOf(world), base: baseOf(world) });
+/** The keys of the items not ended: the keys a gate's count and inputs may read (gateKey). */
+const liveOf = (world: WorldShape): string[] => world.items.filter((i) => !i.ending).map(keyOf);
+const factsOf = (world: WorldShape): Facts => {
+  const live = liveOf(world);
+  return { counts: countsOf(world, live), base: baseOf(world), live };
+};
 
 const cmp = (x: string, y: string): number => (x < y ? -1 : x > y ? 1 : 0);
 const byKey = (x: Item, y: Item): number => cmp(keyOf(x), keyOf(y));
@@ -193,23 +213,31 @@ const blockerText = (b: Blocker, name: (id: string) => string): string =>
           ? `behind #${b.subject}`
           : 'no way out';
 
+type Term = { node: string; not: boolean };
+
 /**
  * The told nodes on for `key` (or the world) once the cause graph settles from now with its timers frozen: an any
  * or all is derived again from its inputs, a state latches (on now, or a set input on), and a wait, clock, count or
  * button keeps what it holds now. A term that opens here opens by propagation alone: nothing left to press and no
  * timer left to run. Places read the items as they are.
+ * `back`: what if these terms came back. Each is pinned open (its node held, or not held for a NOT term), and a
+ * wait is derived as on once all its inputs read lit (its timer will run out: amberOf asks what opens eventually).
  * ponytail: a ring that never settles keeps its last pass (as world.ts baseline does).
  */
-function settled(world: WorldShape, key: string): Set<string> {
+function settled(world: WorldShape, key: string, back: readonly Term[] = []): Set<string> {
+  const pin = new Map(back.map((t) => [t.node, !t.not]));
   const told_ = world.nodes.filter(told);
-  let on = new Set(told_.filter((n) => holding(world, n.id, key) !== undefined).map((n) => n.id));
+  let on = new Set(told_.filter((n) => pin.get(n.id) ?? holding(world, n.id, key) !== undefined).map((n) => n.id));
   for (let pass = 0; pass <= told_.length; pass++) {
     const was = { claims: [...on].map((node) => ({ node, key, since: 0 })), items: world.items };
     const next = new Set<string>();
     for (const n of told_) {
+      const pinned = pin.get(n.id);
       const ins = world.links.filter((l) => l.kind === 'cause' && l.b === n.id);
       const lits = ins.filter((l) => lit(was, l, key)).length;
-      if (n.behaviour === 'any' || n.behaviour === 'all') {
+      if (pinned !== undefined) {
+        if (pinned) next.add(n.id);
+      } else if (n.behaviour === 'any' || n.behaviour === 'all' || (n.behaviour === 'wait' && pin.size > 0)) {
         if (ins.length > 0 && lits >= needOf(world, n)) next.add(n.id);
       } else if (n.behaviour === 'state') {
         if (on.has(n.id) || lits > 0) next.add(n.id);
@@ -228,34 +256,65 @@ function settled(world: WorldShape, key: string): Set<string> {
  * node is off in the baseline): that term fell; and a closed term that is armed: it opens as the cause graph
  * settles from now (`settled`: a press or a timer is already through, the change is on its way to the gate). An
  * item rests only when every closed term is normally false and stays shut until something is pressed or a timer
- * runs out (a counting wait is the world's wait, and the status line names it). No way out is amber, except at
+ * runs out (a counting wait is the world's wait, and the status line names it). A due term (normally true, or
+ * armed) is amber only on a way out the item waits on: one whose every closed term is due, or opens once the fallen
+ * terms of that way come back (`settled` with them put back, the waits run out). A pod on a machine that is down,
+ * quorum lost: with quorum back the machine goes NotReady and the toleration runs out, so its eviction opens: it
+ * waits, amber. A pod on a ready machine: its eviction never opens, so quorum holds nothing back: it rests.
+ * No way out is amber, except at
  * a place no flow leaves while its way in would still take the item (restsAtEnd): there it rests. The one owner
  * of "is this item waiting": nodeStates, the status line and the card read it.
  * Your turn is the gate's (nodeStates). Empty for an item that rests or is not parked.
  */
 export function amberOf(world: WorldShape, i: Item, base: Set<string> = baseOf(world)): Blocker[] {
+  const key = keyOf(i);
   let open: Set<string> | undefined;
-  const armed = (node: string, not: boolean): boolean => {
-    open ??= settled(world, keyOf(i));
-    return open.has(node) !== not;
+  const fell = (t: Term): boolean => base.has(t.node) !== t.not;
+  /** A closed term the item waits on now: normally true (it fell), or armed. */
+  const due = (t: Term): boolean => {
+    if (fell(t)) return true;
+    open ??= settled(world, key);
+    return open.has(t.node) !== t.not;
   };
-  return blockers(world, i).filter((b) =>
-    b.t === 'none' ? !restsAtEnd(world, i) : b.t !== 'term' || base.has(b.node) !== b.not || armed(b.node, b.not),
+  const bs = blockers(world, i);
+  const id = (t: Term): string => `${t.not ? '!' : ''}${t.node}`;
+  const closed = new Set(bs.flatMap((b) => (b.t === 'term' ? [id(b)] : [])));
+  const waitedOn = (rs: Term[]): boolean => {
+    const shut = rs.filter((r) => closed.has(id(r)));
+    if (shut.every(due)) return true;
+    const back = shut.filter(fell);
+    if (back.length === 0) return false;
+    const then = settled(world, key, back);
+    return shut.every((r) => due(r) || then.has(r.node) !== r.not);
+  };
+  const waited = new Set(
+    waysOut(world, i)
+      .map(ruleOf)
+      .filter(waitedOn)
+      .flatMap((rs) => rs.map(id)),
   );
+  return bs.filter((b) => (b.t === 'none' ? !restsAtEnd(world, i) : b.t !== 'term' || (waited.has(id(b)) && due(b))));
 }
 
 /**
- * An item at a place no flow leaves stays there by design while the way in would still take it: no flow enters the
- * place, or some in-flow's guard terms all hold for it now (a pod on a ready machine). Once every way in is shut
- * for it (the machine went not ready under it), it is stuck there. False where a flow leaves the place.
+ * A guard term `{node, not}` reads open for `key` in `world`: the one owner of that test here, as world.ts `lit` is
+ * for a cause link (a term reads as a link from its node). ponytail: a term passed as a link-shaped object; one
+ * owner in world.ts once that file is open for a change.
+ */
+const termOpen = (world: WorldShape, t: { node: string; not: boolean }, key: string): boolean =>
+  lit(world, { a: t.node, not: t.not } as Link, key);
+
+/**
+ * An item with no way out (a place no flow leaves, or whose flows take only items from another source: a pinned
+ * pod) stays there by design while the way in would still take it: no flow enters the place, or some in-flow's
+ * guard terms all hold for it now (a pod on a ready machine). Once every way in is shut for it (the machine went not
+ * ready under it), it is stuck there. False where a way out takes it.
  */
 function restsAtEnd(world: WorldShape, i: Item): boolean {
-  if (world.links.some((l) => l.kind === 'flow' && l.a === i.at)) return false;
+  if (waysOut(world, i).length > 0) return false;
   const ins = world.links.filter((l) => l.kind === 'flow' && l.b === i.at);
   const key = keyOf(i);
-  return (
-    ins.length === 0 || ins.some((l) => ruleOf(l).every((r) => (holding(world, r.node, key) !== undefined) !== r.not))
-  );
+  return ins.length === 0 || ins.some((l) => ruleOf(l).every((r) => termOpen(world, r, key)));
 }
 
 /**
@@ -272,10 +331,9 @@ function notInput(world: WorldShape, node: string, holds: (id: string) => boolea
 /**
  * A blocker in plain words, for the status line, the list twin and the card, never `not x` and never `X is off`.
  * A guard term reads from what the engine knows, the labels kept as authored: a term on a When of one NOT link
- * from S reads as S (notInput): `S is on again` for a NOT term, `S goes off` for a plain one (`S is off` once it
- * is: the card and caption in the tick the term opened); otherwise a plain term `X is on` (`X is on again` when X
- * is on in the first world) and a NOT term `X stops`. `opened`: the term opened this tick (`may leave … next tick:
- * S went off`, `X stopped`).
+ * from S reads as S (notInput): `S is on again` for a NOT term, `S goes off` for a plain one; otherwise a plain term
+ * `X is on` (`X is on again` when X is on in the first world) and a NOT term `X stops`. `opened`: the term opened
+ * this tick (heldWords: `may leave … next tick: S went off`, `X stopped`).
  */
 function blockerWords(
   world: WorldShape,
@@ -298,9 +356,46 @@ function blockerWords(
   const holds = (id: string): boolean => holding(world, id, keyOf(i)) !== undefined;
   const s = notInput(world, b.node, holds);
   if (s !== undefined && b.not) return on(s);
-  if (s !== undefined) return `${name(s)} ${opened ? 'went off' : holds(s) ? 'goes off' : 'is off'}`;
-  return b.not ? `${name(b.node)} ${opened || !holds(b.node) ? 'stopped' : 'stops'}` : on(b.node);
+  if (s !== undefined) return `${name(s)} ${opened ? 'went off' : 'goes off'}`;
+  return b.not ? `${name(b.node)} ${opened ? 'stopped' : 'stops'}` : on(b.node);
 }
+
+/**
+ * What holds item i, framed for the tick: the one owner of the lag-tick words for the status line, the captions and
+ * the card. Route reads the facts one tick late, so a guard term already open at the end of this tick still holds
+ * the item now. It is let go next tick only when some way out has every term open, its timer ends by then, and no
+ * room or Store head holds it (world.ts blockers): then `next: true`, the terms that opened in their opened words,
+ * for leaveWords. Otherwise `until` what holds it now: each term of its ways out that reads closed now (one that
+ * fell this tick too; one already open is not what it waits for), then the room, timer and Store head of `held`.
+ * `terms`: the guard terms named, for the card's claim walk.
+ */
+function heldWords(
+  world: WorldShape,
+  i: Item,
+  held: readonly Blocker[],
+  name: (id: string) => string,
+  base: Set<string>,
+): { next: boolean; words: string[]; terms: Blocker[] } {
+  const key = keyOf(i);
+  const ways = waysOut(world, i);
+  const open = held.filter((b) => b.t === 'term' && termOpen(world, b, key));
+  const free =
+    (i.waitUntil === undefined || i.waitUntil <= world.tick + 1) &&
+    !held.some((b) => b.t === 'room' || b.t === 'behind') &&
+    ways.some((l) => ruleOf(l).every((r) => termOpen(world, r, key)));
+  if (free && open.length)
+    return { next: true, words: open.map((b) => blockerWords(world, i, b, name, base, true)), terms: open };
+  const closed = new Map<string, Blocker>();
+  for (const r of ways.flatMap(ruleOf))
+    if (!termOpen(world, r, key)) closed.set(`${r.not ? '!' : ''}${r.node}`, { t: 'term', node: r.node, not: r.not });
+  const terms = [...closed.values()];
+  const shut = [...terms, ...held.filter((b) => b.t !== 'term')];
+  return { next: false, words: shut.map((b) => blockerWords(world, i, b, name, base)), terms };
+}
+
+/** The lag-tick phrase's one owner: `may leave [place] next tick: A and B` (heldWords' `next`). */
+const leaveWords = (words: readonly string[], place = ''): string =>
+  `may leave ${place && `${place} `}next tick: ${words.join(' and ')}`;
 
 /** What holds a parked item, other than its timer and having no way out: the status line's `waits … until`. */
 const heldBy = (world: WorldShape, i: Item): Blocker[] =>
@@ -331,10 +426,9 @@ export function drawItems(world: WorldShape, frac: number): ItemDraw[] {
  * delay, the tick its oldest timed item is on; a count When's most rises of any subject, from 1; a gate (any or
  * all), its inputs that read true now over its inputs, for the key that has the most.
  */
-export function countsOf(world: WorldShape): Record<string, [number, number]> {
+export function countsOf(world: WorldShape, live: readonly string[] = liveOf(world)): Record<string, [number, number]> {
   const out: Record<string, [number, number]> = {};
   const scope = scopeOf(world);
-  const live = world.items.filter((i) => !i.ending).map(keyOf);
   for (const n of world.nodes) {
     const p = n.params ?? {};
     if (p.capacity !== undefined) {
@@ -353,12 +447,9 @@ export function countsOf(world: WorldShape): Record<string, [number, number]> {
       for (const i of parkedAt(world, n.id)) if (i.waitUntil !== undefined) k = Math.max(k, world.tick - i.since + 1);
       if (k > 0) out[n.id] = [Math.min(k, p.delay), p.delay];
     } else if (n.behaviour === 'any' || n.behaviour === 'all') {
-      // The live count: the inputs that read true now (a NOT input: its node does not hold), for the key furthest on.
       const ins = world.links.filter((l) => l.kind === 'cause' && l.b === n.id);
-      let k = 0;
-      for (const key of scope[n.id] === 'world' ? [''] : live.length ? live : [''])
-        k = Math.max(k, ins.filter((l) => lit(world, l, key)).length);
-      out[n.id] = [k, ins.length];
+      const key = gateKey(world, n.id, scope, live);
+      out[n.id] = [ins.filter((l) => lit(world, l, key)).length, ins.length];
     } else if (n.behaviour === 'count') {
       let k = 0;
       for (const [m, v] of Object.entries(world.mem)) if (m.startsWith(`${n.id}|`)) k = Math.max(k, v);
@@ -366,6 +457,17 @@ export function countsOf(world: WorldShape): Record<string, [number, number]> {
     }
   }
   return out;
+}
+
+/**
+ * The key a gate's live count and its inputs read: the world's (''), else the live key furthest on (the most inputs
+ * that read true now; a NOT input: its node does not hold), the first in item order on a tie.
+ */
+function gateKey(world: WorldShape, id: string, scope: Record<string, Scope>, live: readonly string[]): string {
+  if (scope[id] === 'world' || live.length === 0) return '';
+  const ins = world.links.filter((l) => l.kind === 'cause' && l.b === id);
+  const k = (key: string): number => ins.filter((l) => lit(world, l, key)).length;
+  return live.reduce((best, key) => (k(key) > k(best) ? key : best));
 }
 
 /** Each wait When that counts and each Thing whose timer runs: k/n, for its drain arc. */
@@ -512,9 +614,6 @@ export function statusText(
   }
 
   const items = [...world.items].sort(byKey);
-  /** A guard term reads open for item i at the end of this tick (Route reads it at the next). */
-  const opened = (i: Item, node: string, not: boolean): boolean =>
-    (holding(world, node, keyOf(i)) !== undefined) !== not;
   const resting: Item[] = [];
   for (const i of statusOrder(world, log)) {
     const r = revoked.get(i.subject);
@@ -538,15 +637,12 @@ export function statusText(
       resting.push(i); // R15: resting is not waiting, so it is named only when nothing else is
     } else if (amber.some((b) => b.t === 'none')) {
       parts.push(`#${i.subject} is stuck at ${label(i.at)}: no way out`);
-    } else if (held.some((b) => b.t === 'term' && opened(i, b.node, b.not))) {
-      // An armed term already open at the end of this tick: Route reads it next tick.
-      const now = held
-        .filter((b) => b.t === 'term' && opened(i, b.node, b.not))
-        .map((b) => blockerWords(world, i, b, label, base, true));
-      parts.push(`#${i.subject} may leave ${label(i.at)} next tick: ${now.join(' and ')}`);
     } else if (held.length) {
+      const h = heldWords(world, i, held, label, base);
       parts.push(
-        `#${i.subject} waits at ${label(i.at)} until ${held.map((b) => blockerWords(world, i, b, label, base)).join(' or ')}`,
+        h.next
+          ? `#${i.subject} ${leaveWords(h.words, label(i.at))}`
+          : `#${i.subject} waits at ${label(i.at)} until ${h.words.join(' or ')}`,
       );
     } else parts.push(`#${i.subject} at ${label(i.at)}`);
   }
@@ -566,7 +662,8 @@ export function statusText(
   const rests = resting
     .filter((i) => i.since > 0)
     .map((i) => {
-      const held = heldBy(world, i).map((b) => blockerWords(world, i, b, label, base));
+      // A resting item has no armed term (amberOf), so heldWords says `until`, as the card does.
+      const held = heldWords(world, i, heldBy(world, i), label, base).words;
       return `#${i.subject} rests at ${label(i.at)}${held.length ? ` until ${held.join(' or ')}` : ''}`;
     });
   const rested = rests.length > PARTS_MAX ? [...rests.slice(0, PARTS_MAX), `+${rests.length - PARTS_MAX} more`] : rests;
@@ -621,7 +718,7 @@ export function present(
   const words = clock.words ?? {};
   const label = labelIn(world, words);
   const facts = factsOf(world);
-  const { counts } = facts;
+  const { counts, live } = facts;
   const states = nodeStates(world, log, facts);
   const scope = scopeOf(world);
 
@@ -634,8 +731,27 @@ export function present(
     const need = needOf(world, n);
     const sw = switchable(world, id, scope);
     const on = world.claims.some((c) => c.node === id);
+    // A clock holds on its pulse tick alone (world.ts step: t % period === phase), so `idle` would read as off.
+    const [every, phase] = [n.params?.period as number, n.params?.phase as number];
+    const pulse =
+      n.behaviour === 'clock'
+        ? { every, next: world.tick + 1 + ((((phase - world.tick - 1) % every) + every) % every) }
+        : undefined;
+    const key = gate ? gateKey(world, id, scope, live) : '';
+    const inputs = gate
+      ? world.links
+          .filter((l) => l.kind === 'cause' && l.b === id)
+          .map((l) => ({
+            id: l.a,
+            link: l.id,
+            label: label(l.a),
+            on: holding(world, l.a, key) !== undefined,
+            not: l.not === true,
+          }))
+      : undefined;
     let detail: string;
     if (sw) detail = '';
+    else if (pulse) detail = `${on ? 'on, ' : ''}pulses every ${pulse.every} ticks, next at tick ${pulse.next}`;
     else if (presses.length) detail = `presses ${presses.join(' or ')}`;
     else {
       const here = drawItems(world, 0)
@@ -653,13 +769,18 @@ export function present(
         Boolean,
       );
       const at = world.items.filter((i) => i.at === id);
-      const blocked =
-        state === 'waiting'
-          ? [...new Set(at.flatMap((i) => heldBy(world, i).map((b) => blockerWords(world, i, b, label, facts.base))))]
-          : [];
+      // As the status line words each item (heldWords): `until …` for the held ones, `may leave next tick: …` for
+      // the ones a term let go this tick, named when they are not all the items here.
+      const held =
+        state === 'waiting' ? at.map((i) => ({ i, ...heldWords(world, i, heldBy(world, i), label, facts.base) })) : [];
+      const said = (next: boolean): string[] => [...new Set(held.flatMap((h) => (h.next === next ? h.words : [])))];
+      const [until, next] = [said(false), said(true)];
+      const leaving = held.filter((h) => h.next);
+      const who = leaving.length < held.length ? `${leaving.map((h) => chip(keyOf(h.i))).join(' ')} ` : '';
       const tail = [
         ...(count ? [`${count[0]} of ${count[1]}${gate ? ` (needs ${need})` : ''}`] : []),
-        ...(blocked.length ? [`until ${blocked.join(' or ')}`] : []),
+        ...(until.length ? [`until ${until.join(' or ')}`] : []),
+        ...(next.length ? [`${who}${leaveWords(next)}`] : []),
       ];
       detail = [head.join(' '), ...tail].filter(Boolean).join(', ');
     }
@@ -670,7 +791,8 @@ export function present(
       state,
       ...(gloss !== undefined && { gloss }),
       ...(count && { count: `${count[0]}/${count[1]}` }),
-      ...(gate && { need: `≥${need}` }),
+      ...(gate && { need: `≥${need}`, needs: need, inputs }),
+      ...(pulse && { pulse }),
       ...(sw && { switch: { on } }),
       caption: `${label(id)}: ${sw ? `switch ${on ? 'on' : 'off'}` : detail}`,
       detail,
@@ -728,6 +850,8 @@ export function present(
 export interface Scenario {
   /** The row of the preset's tick table this file is, in its words. */
   row: string;
+  /** A caveat on the row: where the model is a shortcut of the real system. Read by people only. */
+  note?: string;
   preset: string;
   ticks: number;
   /** `at`: the tick the press is made during; the next step ingests it (a `set` is an owner switch). */
@@ -1142,19 +1266,34 @@ export function whyCard(
   const lines: string[] = [];
   // A claim entry has no item head: every step is a claim.
   const first = item && steps[0];
-  const rest = item ? steps.slice(1) : steps;
+  let rest = item ? steps.slice(1) : steps;
   const tick = (t: number): string => `tick ${t}`;
 
   if (item && first?.blockers) {
     const bs = first.blockers;
     for (const l of waysOut(world, item)) links.add(l.id);
     const amber = amberOf(world, item);
-    const until = bs.filter((b) => b.t !== 'none').map((b) => blockerWords(world, item, b, name, base));
+    const h = heldWords(
+      world,
+      item,
+      bs.filter((b) => b.t !== 'none'),
+      name,
+      base,
+    );
+    // The claim lines explain the terms the head names, as of the tick it reads them: an opened term now (`went on
+    // at` this tick), a closed one at the last Route (whyChain's walk, which also walks the terms already open).
+    const at = h.next ? world.tick : world.tick - 1;
+    rest = claimChain(
+      world,
+      log,
+      ...h.terms.flatMap((b) => (b.t === 'term' ? [{ node: b.node, key: keyOf(item), tick: at }] : [])),
+    );
     const stuck = amber.some((b) => b.t === 'none');
     const how = stuck ? 'is stuck' : amber.length > 0 ? 'waits' : 'rests';
+    const until = h.next ? `, ${leaveWords(h.words)}` : `, until ${h.words.join(', or ')}`;
     lines.push(
       `#${subject} ${how} at ${name(item.at)} since ${tick(item.since)}` +
-        (stuck ? ': no way out' : until.length ? `, until ${until.join(', or ')}` : '') +
+        (stuck ? ': no way out' : h.words.length ? until : '') +
         // No way out says it already; a place no flow leaves is where an item stays (amberOf), not news.
         (bs.some((b) => b.t === 'none') || canLeave(world, item) ? '' : '; it can never leave'),
     );

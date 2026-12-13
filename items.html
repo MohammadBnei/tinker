@@ -16,6 +16,14 @@
         background: #0b0f14;
         font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
         color: #e6edf3;
+        /* The map is played by drag (a toy, the camera): a drag that starts over a card, a label or the HUD never
+           selects their text (play-test round 5). The key field still takes text. */
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      input {
+        -webkit-user-select: text;
+        user-select: text;
       }
       #scene {
         display: block;
@@ -298,6 +306,101 @@
         border-radius: 16px;
         font-size: 13px;
       }
+      /* Paused after a run: the clock line says what the next press does, in full contrast (items.ts isPaused). */
+      #tick.paused {
+        color: #e6edf3;
+      }
+      /* Until the toys load the labels are laid out unseen: a switch never moves under a finger (round 7). */
+      #labels.wait,
+      #leaders.wait {
+        visibility: hidden;
+      }
+      /* A saved layout (or speed) was applied: one small notice with its undo (Figma's "layout changed" toast). */
+      #restored {
+        position: fixed;
+        z-index: 1;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 2px 2px 12px;
+        border: 1px solid #30363d;
+        border-radius: 18px;
+        background: #1c2128;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      #restored[hidden] {
+        display: none;
+      }
+      #restored button {
+        min-height: 32px;
+        padding: 4px 12px;
+        border-radius: 16px;
+      }
+      /* Play's one-time pointer (items.ts coachPlay): a bubble with its tip on Play, and Play pulses (neutral, as
+         Step's nudge: no status hue). Under the sheets (the card, the list, the menu): it hides while one is open. Its
+         text plays; its × only dismisses. */
+      #coach {
+        position: fixed;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        border: 1px solid #e6edf3;
+        border-radius: 18px;
+        background: #1c2128;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #coach[hidden] {
+        display: none;
+      }
+      #coach button {
+        min-height: 36px;
+        min-width: 36px;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 18px;
+        background: none;
+        font-weight: inherit;
+      }
+      #coach #coach-close {
+        padding: 6px;
+      }
+      #coach::after {
+        content: '';
+        position: absolute;
+        left: calc(var(--tip, 24px) - 7px);
+        top: 100%;
+        border: 7px solid transparent;
+        border-top-color: #e6edf3;
+      }
+      #coach.free::after {
+        display: none;
+      }
+      #coach.below::after {
+        top: auto;
+        bottom: 100%;
+        border-top-color: transparent;
+        border-bottom-color: #e6edf3;
+      }
+      #play.coach {
+        border-color: #e6edf3;
+        box-shadow: 0 0 0 2px #e6edf3;
+        animation: coach 1s ease-in-out infinite alternate;
+      }
+      @keyframes coach {
+        to {
+          box-shadow: 0 0 0 6px rgb(230 237 243 / 0.3);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #play.coach {
+          animation: none;
+        }
+      }
       #card-switch[aria-pressed='true'],
       #card-why[aria-pressed='true'] {
         color: #e6edf3;
@@ -316,7 +419,7 @@
       }
       /* A room's folded parts (a phone): a dashed badge with the stack glyph and their count, as the "+N" chip. */
       .label .fold {
-        margin-left: 3px;
+        margin-left: 4px;
         padding: 0 2px;
         font-size: 10px;
         border: 1px dashed #8b949e;
@@ -444,7 +547,8 @@
         color: #8b949e;
         font-weight: 400;
       }
-      #l-prev[aria-disabled='true'] {
+      #l-prev[aria-disabled='true'],
+      .lhead button:disabled {
         opacity: 0.35;
       }
       /* Progress: one segment a step, filled neutral when passed (never by hue: the done strip alone carries the win
@@ -553,13 +657,17 @@
           left: 0;
           right: 0;
           bottom: 0;
-          padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+          /* The right end is the List button's (#twin, fixed over the bar): the controls never run under it. */
+          padding: 8px 78px max(8px, env(safe-area-inset-bottom)) 8px;
           background: #0b0f14ee;
           border-top: 1px solid #30363d;
           flex-wrap: nowrap;
+          gap: 4px;
         }
+        /* Narrower than before: speed stands beside Play now. The preset gives way first when the bar is tight. */
         #preset {
-          max-width: 28vw;
+          max-width: 21vw;
+          flex: 0 1 auto;
         }
         #menu {
           display: inline-block;
@@ -655,8 +763,8 @@
       aria-label="the world: arrow keys turn the view, F or Home frames everything"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown F Home"
     ></canvas>
-    <svg id="leaders" aria-hidden="true"></svg>
-    <div id="labels"></div>
+    <svg id="leaders" class="wait" aria-hidden="true"></svg>
+    <div id="labels" class="wait"></div>
     <div id="chips"></div>
     <div id="hud">
       <!-- The ladder's step (ladder.ts), shown on a Learn step only: Portal 2's chamber sign (the number and the one new
@@ -664,9 +772,9 @@
            (the done strip and Next), Opus Magnum's solved marks (the progress bar). -->
       <section id="ladder" hidden aria-labelledby="l-title">
         <div class="lhead">
-          <button type="button" id="l-prev"></button>
+          <button type="button" id="l-prev" disabled></button>
           <button type="button" id="l-title" aria-expanded="true" aria-controls="l-intro"></button>
-          <button type="button" id="l-next"></button>
+          <button type="button" id="l-next" disabled></button>
         </div>
         <div id="l-dots" aria-hidden="true"></div>
         <p id="l-task"></p>
@@ -694,12 +802,13 @@
         <select id="preset" aria-label="preset"></select>
         <button type="button" id="play" aria-label="Play"><span class="ico-slot"></span><span class="txt">Play</span></button>
         <button type="button" id="step" aria-label="Step"><span class="ico-slot"></span><span class="txt">Step</span></button>
+        <!-- Speed beside Play and Step, on a phone too (Mini Metro, Factorio: the clock's controls side by side). -->
+        <button type="button" id="speed" aria-label="speed 1×">1×</button>
         <!-- The key to the marks and colours (a map's legend). -->
         <button type="button" id="help" aria-label="key to the marks" aria-controls="card" aria-expanded="false"></button>
         <button type="button" id="menu" aria-label="more controls" aria-expanded="false" aria-controls="more"></button>
         <div id="more" class="row">
           <input id="key" aria-label="name of the next item (empty: the next number)" placeholder="next item: #" />
-          <button type="button" id="speed" aria-label="speed 1×">1×</button>
           <span id="presses" class="row"></span>
           <button type="button" id="reset">Reset</button>
           <!-- Google Earth's reset-view control: one tap frames everything again. -->
@@ -711,6 +820,11 @@
       <!-- One first-time hint, the first time something waits; gone once a card opens. After the bar, so it never
            pushes the toolbar down (a click aimed at Play still lands on Play). -->
       <button type="button" id="hint" hidden>tap an amber mark: why it waits</button>
+    </div>
+    <p id="restored" role="status" hidden><span id="restored-text"></span><button type="button" id="restored-reset" aria-label="reset layout and speed">reset</button></p>
+    <div id="coach" hidden>
+      <button type="button" id="coach-go"></button>
+      <button type="button" id="coach-close" aria-label="dismiss the tip"></button>
     </div>
     <section id="card" hidden aria-labelledby="card-title">
       <header>

@@ -1,0 +1,60 @@
+{
+  "row": "both model-gateway pods down at 1: the fleet falls; ModelGatewayDown fires after 30 s held, waits out group_wait, then waits at sent for the fleet; pod a back at 14: resolved (by the modelling shortcut in the note)",
+  "note": "The model's responder checks only auth (responder>resolved needs !ac-down) for every alert, so this resolve is a modelling shortcut: the card says it was let through because auth down was off, not because the gateway is up. The events are the engine's.",
+  "preset": "services",
+  "ticks": 23,
+  "presses": [
+    {
+      "at": 1,
+      "target": "gwa-up",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 1,
+      "target": "gwb-up",
+      "actor": "owner",
+      "set": false
+    },
+    {
+      "at": 14,
+      "target": "gwa-up",
+      "actor": "owner",
+      "set": true
+    }
+  ],
+  "why": {
+    "14": {
+      "model-gateway-down": [
+        "#model-gateway-down waits at sent since 12 for fleet",
+        "fleet off at 4 by llm",
+        "llm off at 3 by gwa-up, gwb-up",
+        "gwa-up off at 2 by owner",
+        "gwb-up off at 2 by owner"
+      ]
+    }
+  },
+  "events": [
+    "2 gwa-up off by owner",
+    "2 gwb-up off by owner",
+    "3 llm off by gwa-up, gwb-up",
+    "4 fleet off by llm",
+    "6 gw-rule on by llm@3",
+    "7 model-gateway-down@1 spawned at src-gw by gw-rule",
+    "7 model-gateway-down@1 departs src-gw>app:alertmanager",
+    "8 model-gateway-down@1 at app:alertmanager",
+    "11 model-gateway-down@1 departs app:alertmanager>sent",
+    "12 model-gateway-down@1 at sent",
+    "13 chat(model-gateway-down@1) on by sent",
+    "15 gwa-up on by owner",
+    "16 llm on by gwa-up",
+    "17 fleet on by llm",
+    "17 gw-rule off by llm",
+    "18 model-gateway-down@1 departs sent>responder",
+    "19 model-gateway-down@1 at responder",
+    "22 model-gateway-down@1 departs responder>resolved",
+    "23 model-gateway-down@1 at resolved",
+    "23 model-gateway-down@1 ended win",
+    "23 chat(model-gateway-down@1) off by ended"
+  ]
+}
