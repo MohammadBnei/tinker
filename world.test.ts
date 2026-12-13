@@ -4,6 +4,7 @@
 // log), the six toy presets and the exported name sets.
 
 import { describe, expect, test } from 'bun:test';
+import { LADDER_PRESETS } from './ladder';
 import { whyChain } from './present';
 import {
   baseline,
@@ -182,8 +183,10 @@ describe('the baseline (R4)', () => {
     expect(switchable(FLEET_LOOP, 'cig')).toBe(false);
     expect(switchable(CLUSTER, 'nope')).toBe(false);
   });
-  test('the presets carry their baseline as the first claims', () => {
-    for (const w of Object.values(WORLD_PRESETS)) expect(w.claims).toEqual(baseline(w));
+  test('the 36 presets (10 worlds, 26 ladder steps) carry their baseline as the first claims', () => {
+    const all = Object.values({ ...WORLD_PRESETS, ...LADDER_PRESETS });
+    expect(all).toHaveLength(36);
+    for (const w of all) expect(w.claims).toEqual(baseline(w));
   });
 });
 

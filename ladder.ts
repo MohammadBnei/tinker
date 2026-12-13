@@ -8,8 +8,34 @@
 //
 // A page lists these next to the other presets with `{ ...WORLD_PRESETS, ...LADDER_PRESETS }`.
 
+import ladder1 from './presets/ladder-1.json';
+import ladder2 from './presets/ladder-2.json';
+import ladder3 from './presets/ladder-3.json';
+import ladder4 from './presets/ladder-4.json';
+import ladder5 from './presets/ladder-5.json';
+import ladder6 from './presets/ladder-6.json';
+import ladder7 from './presets/ladder-7.json';
+import ladder8 from './presets/ladder-8.json';
+import ladder9 from './presets/ladder-9.json';
+import ladder10 from './presets/ladder-10.json';
+import ladder11 from './presets/ladder-11.json';
+import ladder12 from './presets/ladder-12.json';
+import ladder13 from './presets/ladder-13.json';
+import ladder14 from './presets/ladder-14.json';
+import ladder15 from './presets/ladder-15.json';
+import ladder16 from './presets/ladder-16.json';
+import ladder17 from './presets/ladder-17.json';
+import ladder18 from './presets/ladder-18.json';
+import ladder19 from './presets/ladder-19.json';
+import ladder20 from './presets/ladder-20.json';
+import ladder21 from './presets/ladder-21.json';
+import ladder22 from './presets/ladder-22.json';
+import ladder23 from './presets/ladder-23.json';
+import ladder24 from './presets/ladder-24.json';
+import ladder25 from './presets/ladder-25.json';
+import ladder26 from './presets/ladder-26.json';
 import type { Item, WorldEvent, WorldShape } from './world';
-import { CLUSTER, cause, flow, notCause, online, preset, SERVICES, source, state, thing, when, wish } from './worlds';
+import { CLUSTER, loadWorld, SERVICES } from './worlds';
 
 export interface LadderStep {
   /** The preset name, `ladder-<n>`; a story's `preset`. */
@@ -35,13 +61,6 @@ export interface LadderStep {
   check: (world: WorldShape, log: readonly WorldEvent[]) => boolean;
   world: WorldShape;
 }
-
-// The player presses as the owner, the one actor that also turns switches, so every why card ends at "owner".
-const OWNER_MARK = thing('owner', 'you (the owner)', -9, 6);
-const START = thing('start', 'start', -9, 0, source);
-const PRESS = wish('owner', 'start');
-const END = thing('end', 'end', 9, 0, { outcome: 'win' });
-
 const itemOf = (w: WorldShape, subject: string): Item | undefined => w.items.find((i) => i.subject === subject);
 const won = (w: WorldShape, subject: string): boolean => itemOf(w, subject)?.ending === 'win';
 const holds = (w: WorldShape, node: string): boolean => w.claims.some((c) => c.node === node && c.key === '');
@@ -63,411 +82,41 @@ const firstOff = (log: readonly WorldEvent[], nodes: readonly string[]): number 
 const firstWin = (log: readonly WorldEvent[]): number | undefined =>
   log.find((e) => e.t === 'ended' && e.outcome === 'win')?.tick;
 
-// 1. One item crosses start → B → end, one hop a tick.
-const STEP1 = preset(1, [OWNER_MARK, START, thing('b', 'B', 0, 0), END], [PRESS, flow('start', 'b'), flow('b', 'end')]);
-
-// 2. A switch on the way: the item waits until the gate is open.
-const STEP2 = preset(
-  1,
-  [OWNER_MARK, START, thing('b', 'B', 0, 0), thing('gate', 'gate open', 0, -6, state), END],
-  [PRESS, flow('start', 'b'), flow('b', 'end', ['gate'])],
-);
-
-// 3. A switch that starts on: the way is open until the owner turns it off. To hold the item at B the player has
-// to turn it off before the item gets there (play-test round 5: "step 2 flipped" needed no choice).
-const STEP3 = preset(
-  1,
-  [OWNER_MARK, START, thing('b', 'B', 0, 0), thing('light', 'light on', 0, -6, online), END],
-  [PRESS, flow('start', 'b'), flow('b', 'end', ['light'])],
-);
-
-// 4. A timer: the oven keeps an item a number of ticks.
-const STEP4 = preset(
-  1,
-  [OWNER_MARK, START, thing('oven', 'oven', 0, 0, { params: { delay: 3 } }), END],
-  [PRESS, flow('start', 'oven'), flow('oven', 'end')],
-);
-
-// 5. Two exits: the item takes the first open one, in order. The first exit starts open, so the player must shut it
-// to send the item out the second (play-test round 5: with it shut from the start, a press alone won). The exits
-// are named by their order, not a compass point (play-test round 4: "north" was drawn on the right).
-const STEP5 = preset(
-  1,
-  [
-    OWNER_MARK,
-    START,
-    thing('fork', 'fork', 0, 0),
-    thing('first-open', 'first exit open', 0, -6, online),
-    thing('first', 'first exit', 9, -4, { outcome: 'win' }),
-    thing('second', 'second exit', 9, 4, { outcome: 'win' }),
-  ],
-  [PRESS, flow('start', 'fork'), flow('fork', 'first', ['first-open']), flow('fork', 'second')],
-);
-
-// 6. Room: the bench holds 2 items, each for 4 ticks; a third item waits at the start.
-const STEP6 = preset(
-  1,
-  [OWNER_MARK, START, thing('bench', 'bench', 0, 0, { params: { capacity: 2, delay: 4 } }), END],
-  [PRESS, flow('start', 'bench'), flow('bench', 'end')],
-);
-
-// 7. A condition: the lamp is lit while at least 1 of its inputs is on (its "0/1 ≥1" mark), and the lit lamp opens
-// the way. One hop only (play-test round 5: the chain and the mark came in one step).
-const STEP7 = preset(
-  1,
-  [
-    OWNER_MARK,
-    START,
-    thing('hall', 'dark hall', 0, 0),
-    thing('switch', 'switch on', -4, -10, state),
-    when('lamp', 'any', 'lamp lit', 0, -6),
-    END,
-  ],
-  [PRESS, flow('start', 'hall'), flow('hall', 'end', ['lamp']), cause('switch', 'lamp')],
-);
-
-// 8. A cause chain over 2 hops, and the why card that walks it back: of four switches only one feeds the wire that
-// lights the lamp; the others run a fan, a pump and a bell. The player may turn on only one switch, ever, so has to
-// follow the chain first (review of #638: with two switches a coin flip passed).
 const SWITCHES = ['red', 'blue', 'green', 'yellow'];
-const STEP8 = preset(
-  1,
-  [
-    OWNER_MARK,
-    START,
-    thing('hall', 'dark hall', 0, 0),
-    ...SWITCHES.map((c, i) => thing(c, `${c} switch on`, -9 + 6 * i, -14, state)),
-    when('fan', 'any', 'fan running', -9, -9),
-    when('pump', 'any', 'pump running', -3, -9),
-    when('wire', 'any', 'wire live', 3, -9),
-    when('bell', 'any', 'bell ringing', 9, -9),
-    when('lamp', 'any', 'lamp lit', 0, -5),
-    END,
-  ],
-  [
-    PRESS,
-    flow('start', 'hall'),
-    flow('hall', 'end', ['lamp']),
-    cause('red', 'fan'),
-    cause('blue', 'wire'),
-    cause('green', 'pump'),
-    cause('yellow', 'bell'),
-    cause('wire', 'lamp'),
-  ],
-);
-
-// 9. Quorum: 2 of 3 helpers must be on for the door to open. All three start on (step 3).
-const STEP9 = preset(
-  1,
-  [
-    OWNER_MARK,
-    START,
-    thing('hall', 'hall', 0, 0),
-    thing('h1', 'helper 1 on', -6, -12, online),
-    thing('h2', 'helper 2 on', -2, -12, online),
-    thing('h3', 'helper 3 on', 2, -12, online),
-    when('door', 'all', 'door open', 0, -6, { k: 2 }),
-    END,
-  ],
-  [
-    PRESS,
-    flow('start', 'hall'),
-    flow('hall', 'end', ['door']),
-    cause('h1', 'door'),
-    cause('h2', 'door'),
-    cause('h3', 'door'),
-  ],
-);
-
-// 10. NOT: the alarm rings while the power is off (a cause read as NOT, the bar end).
-const STEP10 = preset(
-  1,
-  [
-    OWNER_MARK,
-    START,
-    thing('b', 'B', 0, 0),
-    thing('power', 'power on', -4, -10, online),
-    when('alarm', 'any', 'alarm', 0, -6),
-    END,
-  ],
-  [PRESS, flow('start', 'b'), flow('b', 'end', ['alarm']), notCause('power', 'alarm')],
-);
-
-// 11. A wait: "warm" holds once the heater has been on 3 ticks.
-const STEP11 = preset(
-  1,
-  [
-    OWNER_MARK,
-    START,
-    thing('b', 'B', 0, 0),
-    thing('heater', 'heater on', -4, -10, state),
-    when('warm', 'wait', 'warm', 0, -6, { delay: 3 }),
-    END,
-  ],
-  [PRESS, flow('start', 'b'), flow('b', 'end', ['warm']), cause('heater', 'warm')],
-);
-
-// From step 12 items are pods and places are machines. Each step adds one idea: the words (12), a machine not ready
-// (13, its pods already running: play-test round 5 found the old "already running" step taught nothing new), pods
-// moving (14), spreading (15), pinned (16), Terminating (17), quorum (18), 10 s ticks (19), the toleration (20),
-// etcd on the control planes (21), the real cluster (22).
-const POD_OWNER = thing('owner', 'you (the owner)', -14, 12);
-const POD_SOURCE = thing('new', 'new pod', -14, -4, source);
-const PENDING = thing('pending', 'Pending', -6, -4);
-const PRESS_POD = wish('owner', 'new');
-const pod = (subject: string, at: string, from = 'new'): Item => ({ subject, version: 1, at, since: 0, from });
-/** A plain machine node that holds 2 pods (step 12: no switch yet); the caller adds the way in from Pending. */
-const box = (s: string, x: number): WorldShape['nodes'][number] =>
-  thing(`m${s}`, `machine-${s}`, x, 4, { params: { capacity: 2 } });
-
-interface MachineOpts {
-  /** Ticks off before the machine is not ready. */
-  notReady?: number;
-  /** Ticks not ready before its pods leave (the toleration, step 20); none: they leave once it is not ready. */
-  tolerate?: number;
-  /** Extra guard terms on every way in and out (the quorum, step 18). */
-  gate?: string[];
-  name?: string;
-}
-/**
- * A machine from step 13 (it serves steps 13 and 18 to 21): its online switch, "not ready" once it has been off `notReady` ticks (a wait over NOT
- * online, steps 10 and 11), the way in from Pending while it is NOT not ready, and `leave`, the way out to Pending
- * once it is not ready (or its toleration is over).
- */
-const machine = (s: string, x: number, o: MachineOpts = {}) => {
-  const { notReady = 3, tolerate, gate = [], name = `machine-${s}` } = o;
-  const z = tolerate ? [19, 14] : [16, 11];
-  const nodes: WorldShape['nodes'] = [
-    thing(`m${s}`, name, x, 4, { params: { capacity: 2 } }),
-    thing(`up${s}`, `${name} online`, x, z[0], online),
-    when(`nr${s}`, 'wait', `${name} not ready`, x, z[1], { delay: notReady }),
-  ];
-  const links: WorldShape['links'] = [notCause(`up${s}`, `nr${s}`), flow('pending', `m${s}`, [`!nr${s}`, ...gate])];
-  const out = tolerate ? `tol${s}` : `nr${s}`;
-  if (tolerate) {
-    nodes.push(when(out, 'wait', `${name} toleration over`, x, 9, { delay: tolerate }));
-    links.push(cause(`nr${s}`, out));
-  }
-  return { nodes, links, leave: flow(`m${s}`, 'pending', [out, ...gate]) };
-};
-const M1 = machine('1', 4);
-const M2 = machine('2', 14);
-const M3 = machine('3', 24);
-
-// 12. The words: press "new pod" twice; Pending sends them to machine-1, which holds 2 (steps 1 and 6, renamed).
-const STEP12 = preset(
-  1,
-  [POD_OWNER, POD_SOURCE, PENDING, box('1', 4)],
-  [PRESS_POD, flow('new', 'pending'), flow('pending', 'm1')],
-);
-
-// 13. Not ready: web and db already run on machine-1; machine-1 off 3 ticks is not ready, its two pods leave and wait in Pending, with nowhere to go.
-const STEP13 = preset(
-  1,
-  [POD_OWNER, POD_SOURCE, PENDING, ...M1.nodes],
-  [flow('new', 'pending'), ...M1.links, M1.leave],
-  [pod('web', 'm1'), pod('db', 'm1')],
-);
-
-// 14. Two machines: the pods leave machine-1 and Pending sends them to machine-2, the one ready machine with room.
-const STEP14 = preset(
-  1,
-  [POD_OWNER, POD_SOURCE, PENDING, ...M1.nodes, ...M2.nodes],
-  [flow('new', 'pending'), ...M1.links, M1.leave, ...M2.links],
-  [pod('web', 'm1'), pod('db', 'm1')],
-);
-
-// 15. Spreading: Pending sends each pod to the ready machine with the most room left (least-loaded), not the first.
-// With machine-2 and machine-3 both empty, the first pod out goes to machine-2 and the second to machine-3, which
-// then has more room. To get both onto machine-2 the player must predict that and take machine-3 out first
-// (play-test round 5: the rule ran with no choice; review of #638: a guess the action did not need).
-const STEP15 = preset(
-  1,
-  [POD_OWNER, POD_SOURCE, { ...PENDING, route: 'least-loaded' }, ...M1.nodes, ...M2.nodes, ...M3.nodes],
-  [flow('new', 'pending'), ...M1.links, M1.leave, ...M2.links, ...M3.links],
-  [pod('web', 'm1'), pod('db', 'm1')],
-);
-
-// 16. Pinned: a way can take only the items of one source. The way out of machine-1 takes new pods only, so the
-// pod pinned to machine-1's disk stays on it.
-const PIN_SOURCE = thing('pin', 'new pinned pod', -14, 2, source);
-const STEP16 = preset(
-  1,
-  [POD_OWNER, POD_SOURCE, PIN_SOURCE, PENDING, ...M1.nodes, ...M2.nodes],
-  [flow('new', 'pending'), flow('pin', 'pending'), ...M1.links, flow('m1', 'pending', ['nr1'], 'new'), ...M2.links],
-  [pod('web', 'm1'), pod('prometheus-0', 'm1', 'pin')],
-);
-
-// 17. Terminating: the pinned pod leaves a machine that is not ready for its own place, Terminating, and goes back
-// once machine-1 is ready again.
-const STEP17 = preset(
-  1,
-  [
-    POD_OWNER,
-    POD_SOURCE,
-    PIN_SOURCE,
-    PENDING,
-    thing('term1', 'stuck Terminating on machine-1', 4, -4),
-    ...M1.nodes,
-    ...M2.nodes,
-  ],
-  [
-    flow('new', 'pending'),
-    flow('pin', 'pending'),
-    ...M1.links,
-    flow('m1', 'pending', ['nr1'], 'new'),
-    flow('m1', 'term1', ['nr1'], 'pin'),
-    flow('term1', 'm1', ['!nr1']),
-    ...M2.links,
-  ],
-  [pod('web', 'm1'), pod('prometheus-0', 'm1', 'pin')],
-);
-
-// 18. Quorum gates the machines: while 2 of the 3 machines are online, pods move; with only 1 online, nothing moves.
-const Q = ['quorum'];
-const QM = [machine('1', 4, { gate: Q }), machine('2', 14, { gate: Q }), machine('3', 24, { gate: Q })];
-const STEP18 = preset(
-  1,
-  [
-    POD_OWNER,
-    POD_SOURCE,
-    PENDING,
-    when('quorum', 'all', 'quorum: 2 of 3 online', 14, 24, { k: 2 }),
-    ...QM.flatMap((m) => m.nodes),
-  ],
-  [
-    flow('new', 'pending'),
-    ...QM.flatMap((m) => m.links),
-    cause('up1', 'quorum'),
-    cause('up2', 'quorum'),
-    cause('up3', 'quorum'),
-    ...QM.map((m) => m.leave),
-  ],
-  [pod('web', 'm1'), pod('db', 'm1')],
-);
-
-// 19. Real time: step 14 at 10 s a tick, not ready after 50 s (Kubernetes' node-monitor grace).
-const T1 = machine('1', 4, { notReady: 5 });
-const T2 = machine('2', 14, { notReady: 5 });
-const STEP19 = preset(
-  10,
-  [POD_OWNER, POD_SOURCE, PENDING, ...T1.nodes, ...T2.nodes],
-  [flow('new', 'pending'), ...T1.links, T1.leave, ...T2.links],
-  [pod('web', 'm1'), pod('db', 'm1')],
-);
-
-// 20. The toleration: a second wait (300 s) over not ready runs before the pods leave.
-const TOL = { notReady: 5, tolerate: 30 };
-const R1 = machine('1', 4, TOL);
-const R2 = machine('2', 14, TOL);
-const STEP20 = preset(
-  10,
-  [POD_OWNER, POD_SOURCE, PENDING, ...R1.nodes, ...R2.nodes],
-  [flow('new', 'pending'), ...R1.links, R1.leave, ...R2.links],
-  [pod('web', 'm1'), pod('db', 'm1')],
-);
-
-// 21. etcd: the quorum lives on the 3 control planes; a worker does not vote. Pods run on the worker.
-const EM = [
-  machine('1', 4, { ...TOL, gate: Q, name: 'control-1' }),
-  machine('2', 14, { ...TOL, gate: Q, name: 'control-2' }),
-  machine('3', 24, { ...TOL, gate: Q, name: 'control-3' }),
-  machine('4', 34, { ...TOL, gate: Q, name: 'worker-4' }),
-];
-const STEP21 = preset(
-  10,
-  [
-    POD_OWNER,
-    POD_SOURCE,
-    PENDING,
-    when('quorum', 'all', 'etcd quorum', 14, 26, { k: 2 }),
-    ...EM.flatMap((m) => m.nodes),
-  ],
-  [
-    flow('new', 'pending'),
-    ...EM.flatMap((m) => m.links),
-    cause('up1', 'quorum'),
-    cause('up2', 'quorum'),
-    cause('up3', 'quorum'),
-    ...EM.map((m) => m.leave),
-  ],
-  [pod('web', 'm4'), pod('db', 'm4')],
-);
-
-// 23 to 25. The alerting run, one part a step, before the services example (play-test round 5: alerting came in one
-// jump). A rule is a wait over NOT a health fact (steps 10 and 11) whose rise spawns an alert at a source (23);
-// Alertmanager holds it its group_wait (a timer, step 4) and routes it by the rule it came from (a way for one
-// source, step 16), dropping warnings (24); a responder works the notified alert and resolves it if the fact is
-// healthy again when it is done, else it is stuck (exits read a fact, step 5) (25).
-const ALERT_OWNER = thing('owner', 'you (the owner)', -20, 12);
-/** A health fact (on from the start), its rule (holds once the fact is off 3 ticks) and the alert source it feeds. */
-const rule = (s: string, fact: string, alert: string, subject: string, z: number) => ({
-  nodes: [
-    thing(`${s}-up`, fact, -20, z, online),
-    when(`${s}-rule`, 'wait', `${alert} rule`, -12, z, { delay: 3 }),
-    thing(`src-${s}`, `alert ${alert}`, -4, z, { ...source, subject }),
-  ],
-  links: [notCause(`${s}-up`, `${s}-rule`), cause(`${s}-rule`, `src-${s}`)],
-});
-const APP = rule('app', 'app running', 'AppDown', 'app-down', 0);
-const DISK = rule('disk', 'disk has room', 'DiskFilling', 'disk-filling', -8);
-/** Alertmanager routes at once in step 24; step 25 adds its group_wait, where the hold matters. */
-const AM = thing('am', 'Alertmanager', 4, 0);
-const SENT = thing('sent', 'notified: chat', 12, 0, { params: { delay: 1 } });
-const CHAT = thing('chat', 'chat pinged', 12, 6, state);
-
-// 23. A rule fires: the app off 3 ticks raises AppDown, which spawns one alert into Alertmanager.
-const STEP23 = preset(
-  1,
-  [ALERT_OWNER, ...APP.nodes, thing('am', 'Alertmanager', 4, 0, { outcome: 'win' })],
-  [...APP.links, flow('src-app', 'am')],
-);
-
-// 24. The router: Alertmanager drops the disk warning (null) and notifies chat of AppDown.
-const STEP24 = preset(
-  1,
-  [ALERT_OWNER, ...APP.nodes, ...DISK.nodes, AM, thing('null', 'null', 12, -8), SENT, CHAT],
-  [
-    ...APP.links,
-    ...DISK.links,
-    flow('src-app', 'am'),
-    flow('src-disk', 'am'),
-    flow('am', 'null', undefined, 'src-disk'),
-    flow('am', 'sent'),
-    cause('sent', 'chat'),
-  ],
-);
-
-// 25. The responder: a notified alert goes to the responder run; it is resolved if the app runs again when the run
-// ends, else stuck for the owner.
-const STEP25 = preset(
-  1,
-  [
-    ALERT_OWNER,
-    ...APP.nodes,
-    { ...AM, params: { delay: 3 } },
-    SENT,
-    CHAT,
-    thing('responder', 'responder', 18, 0, { params: { delay: 3 } }),
-    thing('resolved', 'resolved', 24, 0, { outcome: 'win' }),
-    thing('stuck', 'stuck: the owner must look', 24, 6, { outcome: 'fail' }),
-  ],
-  [
-    ...APP.links,
-    flow('src-app', 'am'),
-    flow('am', 'sent'),
-    cause('sent', 'chat'),
-    flow('sent', 'responder'),
-    flow('responder', 'resolved', ['app-up']),
-    flow('responder', 'stuck'),
-  ],
-);
-
 const PODS = ['web', 'db'];
 const at = (w: WorldShape, s: string): string => itemOf(w, s)?.at ?? '';
 /** The tick `subject` first arrived at `node`. */
 const arrivedAt = (log: readonly WorldEvent[], subject: string, node: string): number | undefined =>
   log.find((e) => e.t === 'arrived' && subjectOf(e.key) === subject && e.at === node)?.tick;
+
+const STEPS = [
+  ladder1,
+  ladder2,
+  ladder3,
+  ladder4,
+  ladder5,
+  ladder6,
+  ladder7,
+  ladder8,
+  ladder9,
+  ladder10,
+  ladder11,
+  ladder12,
+  ladder13,
+  ladder14,
+  ladder15,
+  ladder16,
+  ladder17,
+  ladder18,
+  ladder19,
+  ladder20,
+  ladder21,
+  ladder22,
+  ladder23,
+  ladder24,
+  ladder25,
+  ladder26,
+].map(loadWorld);
 
 export const LADDER: readonly LadderStep[] = [
   {
@@ -479,7 +128,7 @@ export const LADDER: readonly LadderStep[] = [
     watch: true,
     answer: 'Pressed at 0, it appears at start at 1, reaches B at 2 and the end at 3: a press lands the next tick.',
     check: (_w, log) => trips(log).includes(2),
-    world: STEP1,
+    world: STEPS[0],
   },
   {
     id: 'ladder-2',
@@ -489,7 +138,7 @@ export const LADDER: readonly LadderStep[] = [
     intro: 'The gate is shut. An item waits at B until the gate is open.',
     answer: 'Turn "gate open" on: the waiting item passes.',
     check: (w) => won(w, '1'),
-    world: STEP2,
+    world: STEPS[1],
   },
   {
     id: 'ladder-3',
@@ -504,7 +153,7 @@ export const LADDER: readonly LadderStep[] = [
       const left = log.find((e) => e.t === 'departed' && e.link === 'b>end')?.tick;
       return won(w, '1') && atB !== undefined && left !== undefined && left - atB >= 3;
     },
-    world: STEP3,
+    world: STEPS[2],
   },
   {
     id: 'ladder-4',
@@ -520,7 +169,7 @@ export const LADDER: readonly LadderStep[] = [
       answer: '6',
     },
     check: (_w, log) => trips(log).includes(5),
-    world: STEP4,
+    world: STEPS[3],
   },
   {
     id: 'ladder-5',
@@ -530,7 +179,7 @@ export const LADDER: readonly LadderStep[] = [
     intro: 'The fork has two exits and tries the first one first. The first exit starts open.',
     answer: 'Turn "first exit open" off: the item cannot take the first exit, so it takes the second.',
     check: (w) => itemOf(w, '1')?.at === 'second' && won(w, '1'),
-    world: STEP5,
+    world: STEPS[4],
   },
   {
     id: 'ladder-6',
@@ -543,7 +192,7 @@ export const LADDER: readonly LadderStep[] = [
       w.items.length >= 3 &&
       w.items.every((i) => i.ending === 'win') &&
       log.some((e) => e.t === 'departed' && e.link === 'start>bench' && e.tick > (spawnedAt(log, e.key) ?? e.tick)),
-    world: STEP6,
+    world: STEPS[5],
   },
   {
     id: 'ladder-7',
@@ -555,7 +204,7 @@ export const LADDER: readonly LadderStep[] = [
       'The lamp is a condition: it reads the switch and is lit while at least 1 of its 1 input is on. Its mark counts that: "0/1 ≥1". The lit lamp opens the way out of the hall.',
     answer: 'Turn the switch on: the lamp reads 1/1, is lit, and the way opens.',
     check: (w) => won(w, '1'),
-    world: STEP7,
+    world: STEPS[6],
   },
   {
     id: 'ladder-8',
@@ -575,7 +224,7 @@ export const LADDER: readonly LadderStep[] = [
       won(w, '1') &&
       holds(w, 'blue') &&
       !log.some((e) => e.t === 'claim' && e.on && SWITCHES.includes(e.node) && e.node !== 'blue'),
-    world: STEP8,
+    world: STEPS[7],
   },
   {
     id: 'ladder-9',
@@ -596,7 +245,7 @@ export const LADDER: readonly LadderStep[] = [
         win > off
       );
     },
-    world: STEP9,
+    world: STEPS[8],
   },
   {
     id: 'ladder-10',
@@ -606,7 +255,7 @@ export const LADDER: readonly LadderStep[] = [
     intro: 'The way past B opens while the alarm rings. The alarm rings while the power is NOT on.',
     answer: 'Turn the power off: the alarm rings, and the way opens.',
     check: (w) => won(w, '1'),
-    world: STEP10,
+    world: STEPS[9],
   },
   {
     id: 'ladder-11',
@@ -620,7 +269,7 @@ export const LADDER: readonly LadderStep[] = [
       const heater = warm === undefined ? undefined : lastClaimOnBefore(log, 'heater', warm);
       return won(w, '1') && warm !== undefined && heater !== undefined && warm - heater === 3;
     },
-    world: STEP11,
+    world: STEPS[10],
   },
   {
     id: 'ladder-12',
@@ -631,7 +280,7 @@ export const LADDER: readonly LadderStep[] = [
       'Nothing new works here, only the words: a pod is an item, a machine is a place, and Pending is where a pod waits for a machine. machine-1 holds 2 pods (step 6).',
     answer: 'Both pods go through Pending to machine-1 and stay there: they run on it.',
     check: (w) => w.items.filter((i) => i.at === 'm1').length === 2,
-    world: STEP12,
+    world: STEPS[11],
   },
   {
     id: 'ladder-13',
@@ -642,7 +291,7 @@ export const LADDER: readonly LadderStep[] = [
       'web and db already run on machine-1, which starts online. Once it has been off for 3 ticks it is not ready (a wait over NOT, steps 10 and 11), and its pods leave for Pending. Until then they still sit on machine-1: they look like they are waiting, but their service is down. They may still run, but nobody can see or reach them.',
     answer: 'Off for 3 ticks, machine-1 is not ready: web and db leave it and wait in Pending, with no other machine.',
     check: (w) => PODS.every((s) => at(w, s) === 'pending'),
-    world: STEP13,
+    world: STEPS[12],
   },
   {
     id: 'ladder-14',
@@ -653,7 +302,7 @@ export const LADDER: readonly LadderStep[] = [
       'Now there are two machines. Each holds 2 pods. Pending skips a machine that is not ready. A pod does not really move: Kubernetes deletes it and starts a new copy on the other machine, cold, with a new name. The picture keeps one chip for both.',
     answer: 'They go to machine-2: machine-1 is not ready, and machine-2 is ready with room for both.',
     check: (w) => PODS.every((s) => at(w, s) === 'm2'),
-    world: STEP14,
+    world: STEPS[13],
   },
   {
     id: 'ladder-15',
@@ -676,7 +325,7 @@ export const LADDER: readonly LadderStep[] = [
       const dbLeft = log.find((e) => e.t === 'departed' && e.link === 'm1>pending' && subjectOf(e.key) === 'db')?.tick;
       return PODS.every((s) => at(w, s) === 'm2') && off3 !== undefined && dbLeft !== undefined && off3 < dbLeft;
     },
-    world: STEP15,
+    world: STEPS[14],
   },
   {
     id: 'ladder-16',
@@ -688,7 +337,7 @@ export const LADDER: readonly LadderStep[] = [
     answer: 'web leaves for machine-2. prometheus-0 came from "new pinned pod", so no way out takes it: it stays.',
     check: (w, log) =>
       at(w, 'web') === 'm2' && at(w, 'prometheus-0') === 'm1' && reached(log, 'web', (n) => n === 'm2'),
-    world: STEP16,
+    world: STEPS[15],
   },
   {
     id: 'ladder-17',
@@ -706,7 +355,7 @@ export const LADDER: readonly LadderStep[] = [
         log.some((e) => e.t === 'arrived' && subjectOf(e.key) === 'prometheus-0' && e.at === 'm1' && e.tick > term)
       );
     },
-    world: STEP17,
+    world: STEPS[16],
   },
   {
     id: 'ladder-18',
@@ -721,7 +370,7 @@ export const LADDER: readonly LadderStep[] = [
       PODS.some((s) => reached(log, s, (n) => n === 'm2' || n === 'm3')) &&
       !holds(w, 'quorum') &&
       PODS.some((s) => /^m\d$/.test(at(w, s)) && holds(w, `nr${at(w, s).slice(1)}`)),
-    world: STEP18,
+    world: STEPS[17],
   },
   {
     id: 'ladder-19',
@@ -737,7 +386,7 @@ export const LADDER: readonly LadderStep[] = [
       answer: '50 s',
     },
     check: (w) => PODS.every((s) => at(w, s) === 'm2'),
-    world: STEP19,
+    world: STEPS[18],
   },
   {
     id: 'ladder-20',
@@ -748,7 +397,7 @@ export const LADDER: readonly LadderStep[] = [
       'After not ready (50 s) a second wait runs, the toleration (300 s): the pods leave only when it is over. A machine back on during it keeps its pods.',
     answer: 'Not ready at 50 s, toleration over 300 s later: only then do the pods leave for machine-2.',
     check: (w, log) => PODS.every((s) => at(w, s) === 'm2') && claimOn(log, 'tol1') !== undefined,
-    world: STEP20,
+    world: STEPS[19],
   },
   {
     id: 'ladder-21',
@@ -768,7 +417,7 @@ export const LADDER: readonly LadderStep[] = [
         holds(w, 'quorum')
       );
     },
-    world: STEP21,
+    world: STEPS[20],
   },
   {
     id: 'ladder-22',
@@ -794,7 +443,7 @@ export const LADDER: readonly LadderStep[] = [
     answer:
       'Turn "app running" off and leave it off 3 ticks: the rule holds, the alert appears and goes to Alertmanager.',
     check: (_w, log) => reached(log, 'app-down', (n) => n === 'am'),
-    world: STEP23,
+    world: STEPS[22],
   },
   {
     id: 'ladder-24',
@@ -806,7 +455,7 @@ export const LADDER: readonly LadderStep[] = [
     answer: 'Turn "app running" off: AppDown is sent and chat is pinged. DiskFilling would be dropped at null.',
     check: (w, log) =>
       reached(log, 'app-down', (n) => n === 'sent') && ['app-up', 'disk-up'].filter((f) => !holds(w, f)).length === 1,
-    world: STEP24,
+    world: STEPS[23],
   },
   {
     id: 'ladder-25',
@@ -818,7 +467,7 @@ export const LADDER: readonly LadderStep[] = [
     answer:
       'Turn "app running" back on before the responder run ends: it finds the app running and resolves the alert.',
     check: (w) => itemOf(w, 'app-down')?.ending === 'win',
-    world: STEP25,
+    world: STEPS[24],
   },
   {
     id: 'ladder-26',
