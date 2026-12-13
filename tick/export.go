@@ -65,35 +65,9 @@ func optStr(b []byte, a map[string]string, k string) []byte {
 func ExportV5(g *graph.Graph, m Marking) []byte {
 	ns, es := inOrder(g)
 	b := append(make([]byte, 0, 4096), '{')
-	b = append(key(b, "claims"), '[')
-	for _, c := range m.Claims {
-		b = append(key(append(sep(b), '{'), "key"), graph.AppendString(nil, c.Key)...)
-		b = append(key(b, "node"), graph.AppendString(nil, c.Node)...)
-		b = strconv.AppendInt(key(b, "since"), int64(c.Since), 10)
-		b = append(b, '}')
-	}
-	b = append(b, ']')
+	b = appendClaims(b, m)
 	b = strList(key(b, "fell"), m.Fell)
-	b = append(key(b, "items"), '[')
-	for _, it := range m.Items {
-		b = append(sep(b), '{')
-		if it.Arrive != 0 {
-			b = strconv.AppendInt(key(b, "arrive"), int64(it.Arrive), 10)
-		}
-		b = graph.AppendString(key(b, "at"), it.At)
-		if it.Ending != "" {
-			b = graph.AppendString(key(b, "ending"), it.Ending)
-		}
-		b = graph.AppendString(key(b, "from"), it.From)
-		b = strconv.AppendInt(key(b, "since"), int64(it.Since), 10)
-		b = graph.AppendString(key(b, "subject"), it.Subject)
-		b = strconv.AppendInt(key(b, "version"), int64(it.Version), 10)
-		if it.WaitUntil != 0 {
-			b = strconv.AppendInt(key(b, "waitUntil"), int64(it.WaitUntil), 10)
-		}
-		b = append(b, '}')
-	}
-	b = append(b, ']')
+	b = appendItems(b, m)
 	b = append(key(b, "links"), '[')
 	for _, e := range es {
 		a := e.Attrs
@@ -116,16 +90,7 @@ func ExportV5(g *graph.Graph, m Marking) []byte {
 		b = append(b, '}')
 	}
 	b = append(b, ']')
-	b = append(key(b, "mem"), '{')
-	mk := make([]string, 0, len(m.Mem))
-	for k := range m.Mem {
-		mk = append(mk, k)
-	}
-	sort.Strings(mk)
-	for _, k := range mk {
-		b = strconv.AppendInt(append(graph.AppendString(sep(b), k), ':'), int64(m.Mem[k]), 10)
-	}
-	b = append(b, '}')
+	b = appendMem(b, m)
 	b = append(key(b, "nodes"), '[')
 	for _, n := range ns {
 		a := n.Attrs
@@ -165,4 +130,142 @@ func ExportV5(g *graph.Graph, m Marking) []byte {
 	b = strconv.AppendInt(key(b, "tickSeconds"), int64(m.TickSeconds), 10)
 	b = append(key(b, "v"), '5')
 	return append(b, '}')
+}
+
+func appendClaims(b []byte, m Marking) []byte {
+	b = append(key(b, "claims"), '[')
+	for _, c := range m.Claims {
+		b = append(key(append(sep(b), '{'), "key"), graph.AppendString(nil, c.Key)...)
+		b = append(key(b, "node"), graph.AppendString(nil, c.Node)...)
+		b = strconv.AppendInt(key(b, "since"), int64(c.Since), 10)
+		b = append(b, '}')
+	}
+	b = append(b, ']')
+	return b
+}
+
+func appendItems(b []byte, m Marking) []byte {
+	b = append(key(b, "items"), '[')
+	for _, it := range m.Items {
+		b = append(sep(b), '{')
+		if it.Arrive != 0 {
+			b = strconv.AppendInt(key(b, "arrive"), int64(it.Arrive), 10)
+		}
+		b = graph.AppendString(key(b, "at"), it.At)
+		if it.Ending != "" {
+			b = graph.AppendString(key(b, "ending"), it.Ending)
+		}
+		b = graph.AppendString(key(b, "from"), it.From)
+		b = strconv.AppendInt(key(b, "since"), int64(it.Since), 10)
+		b = graph.AppendString(key(b, "subject"), it.Subject)
+		b = strconv.AppendInt(key(b, "version"), int64(it.Version), 10)
+		if it.WaitUntil != 0 {
+			b = strconv.AppendInt(key(b, "waitUntil"), int64(it.WaitUntil), 10)
+		}
+		b = append(b, '}')
+	}
+	b = append(b, ']')
+	return b
+}
+
+func appendMem(b []byte, m Marking) []byte {
+	b = append(key(b, "mem"), '{')
+	mk := make([]string, 0, len(m.Mem))
+	for k := range m.Mem {
+		mk = append(mk, k)
+	}
+	sort.Strings(mk)
+	for _, k := range mk {
+		b = strconv.AppendInt(append(graph.AppendString(sep(b), k), ':'), int64(m.Mem[k]), 10)
+	}
+	b = append(b, '}')
+	return b
+}
+
+// ExportMarking writes the moving state alone, as the goldens record it: {claims, fell, items, mem, seq, tick}.
+func ExportMarking(m Marking) []byte {
+	b := appendClaims(append(make([]byte, 0, 1024), '{'), m)
+	b = appendMem(appendItems(strList(key(b, "fell"), m.Fell), m), m)
+	b = strconv.AppendInt(key(b, "seq"), int64(m.Seq), 10)
+	b = strconv.AppendInt(key(b, "tick"), int64(m.Tick), 10)
+	return append(b, '}')
+}
+
+func appendRef(b []byte, r Ref) []byte {
+	b = graph.AppendString(key(append(b, '{'), "key"), r.Key)
+	b = graph.AppendString(key(b, "node"), r.Node)
+	b = strconv.AppendInt(key(b, "tick"), int64(r.Tick), 10)
+	return append(b, '}')
+}
+
+func appendWish(b []byte, w Wish) []byte {
+	b = graph.AppendString(key(append(b, '{'), "actor"), w.Actor)
+	if w.Key != nil {
+		b = graph.AppendString(key(b, "key"), *w.Key)
+	}
+	if w.Set != nil {
+		b = append(key(b, "set"), strconv.FormatBool(*w.Set)...)
+	}
+	b = graph.AppendString(key(b, "target"), w.Target)
+	return append(b, '}')
+}
+
+// ExportEvents writes a step's events as the goldens record them: an array of objects with sorted keys, the fields
+// each type takes (see Event), empty lists written as [].
+func ExportEvents(es []Event) []byte {
+	b := []byte{'['}
+	for _, e := range es {
+		b = append(sep(b), '{')
+		str := func(k, v string) { b = graph.AppendString(key(b, k), v) }
+		switch e.T {
+		case "refused":
+			str("reason", e.Reason)
+		case "spawned":
+			if e.Again {
+				b = append(key(b, "again"), "true"...)
+			}
+			str("at", e.At)
+			b = appendRef(key(b, "by"), e.By)
+			str("key", e.Key)
+		case "arrived":
+			str("at", e.At)
+			str("key", e.Key)
+		case "ended":
+			str("key", e.Key)
+			str("outcome", e.Outcome)
+		case "claim":
+			b = append(key(b, "by"), '[')
+			for _, r := range e.Refs {
+				b = appendRef(sep(b), r)
+			}
+			b = append(b, ']')
+			str("key", e.Key)
+			str("node", e.Node)
+			b = append(key(b, "on"), strconv.FormatBool(e.On)...)
+		case "departed":
+			b = strconv.AppendInt(key(b, "arrive"), int64(e.Arrive), 10)
+			str("key", e.Key)
+			str("link", e.Link)
+			b = strList(key(b, "past"), e.Past)
+		case "revoked":
+			b = strList(key(b, "claims"), e.Claims)
+			str("subject", e.Subject)
+		}
+		str("t", e.T)
+		switch e.T {
+		case "refused":
+			b = strconv.AppendInt(key(b, "tick"), int64(e.Tick), 10)
+			b = appendWish(key(b, "wish"), e.Wish)
+		case "departed":
+			b = strconv.AppendInt(key(b, "tick"), int64(e.Tick), 10)
+			b = strList(key(b, "via"), e.Via)
+		case "revoked":
+			b = strconv.AppendInt(key(b, "tick"), int64(e.Tick), 10)
+			b = strconv.AppendInt(key(b, "version"), int64(e.Version), 10)
+		default:
+			b = strconv.AppendInt(key(b, "tick"), int64(e.Tick), 10)
+		}
+		b = append(b, '}')
+	}
+	return append(b, ']')
 }
