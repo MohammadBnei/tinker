@@ -1629,6 +1629,34 @@ function panels(): DOMRect[] {
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0);
 }
+/** Every chip's box at the last frame, to keep the hung card off them. */
+const chipAt = new Map<HTMLElement, Box>();
+const asRect = (b: Box, pad: number) => ({
+  left: b.x - pad,
+  right: b.x + b.w + pad,
+  top: b.y - pad,
+  bottom: b.y + b.h + pad,
+});
+/** What the hung card is about, as screen rectangles (padded): its item's token and chip, or its node's mesh and label. */
+function anchorRects(): { keep: ReturnType<typeof asRect>[]; soft: ReturnType<typeof asRect>[] } {
+  const keep: ReturnType<typeof asRect>[] = [];
+  const d = vm.items.find(isFocused);
+  const own = d && chips.get(d.chip);
+  if (d) {
+    const p = view.screenOfItem(d);
+    const half = tokenHalfPx(view.markBox(d.node)?.depth ?? 30) + 12;
+    if (p) keep.push({ left: p.x - half, right: p.x + half, top: p.y - half, bottom: p.y + half });
+    const b = own && !own.hidden && chipAt.get(own);
+    if (b) keep.push(asRect(b, 12));
+  } else if (picked) {
+    const m = view.markBox(picked);
+    if (m) keep.push(asRect(m, 12));
+    const l = labels.get(picked);
+    if (l?.cur && l.slot && !l.el.hidden) keep.push(asRect({ x: l.cur.x, y: l.cur.y, w: l.slot.w, h: l.slot.h }, 12));
+  }
+  const soft = [...chipAt].filter(([el]) => el !== own && el.isConnected && !el.hidden).map(([, b]) => asRect(b, 0));
+  return { keep, soft };
+}
 const cardHeader = cardTitle.parentElement as HTMLElement;
 function showCard(): void {
   hungWhy = [];
@@ -2471,6 +2499,7 @@ function loop(now: number): void {
     title: hungTitle,
     tools: hung ? cards.tools : null,
     avoid: hung ? panels() : [],
+    ...(hung ? anchorRects() : {}),
   });
   tokenCount = 0;
   const chipBoxes: Box[] = [];
@@ -2478,6 +2507,7 @@ function loop(now: number): void {
     box.x = Math.min(Math.max(box.x, EDGE), innerWidth - EDGE - box.w); // a chip never leaves the screen
     el.style.transform = `translate(${box.x}px, ${box.y}px)`;
     chipBoxes.push(box);
+    chipAt.set(el, box);
   };
   // A node's chips stand in one column beside its mark and its stack's tokens, level with them, the stack's first on
   // top, then "+N" beside the last: they belong to that node and no other. Beside, never over: play-test round 7 read

@@ -97,14 +97,18 @@ export function placeCards(items: CardItem[], viewport: Viewport, cap: number): 
 }
 
 /**
- * Where a card's rectangle goes: above its anchor, else beside it, else below, the first that stays on screen and
- * clear of every `avoid` rectangle (the panels over the map). `hung` is true when it sits where it hangs from.
+ * Where a card's rectangle goes: above its anchor, else beside it, else below, then round what it explains; the first
+ * that stays on screen and clear of every `avoid` rectangle (the panels over the map) and every `keep` rectangle
+ * (the object the card is about: it never covers it). Spots clear of `soft` too (other chips) win while one exists.
+ * `hung` is true when it sits where it hangs from.
  */
 export function placeClear(
   at: { x: number; y: number },
   size: { w: number; h: number },
   vp: Viewport,
   avoid: readonly Rect[],
+  keep: readonly Rect[] = [],
+  soft: readonly Rect[] = [],
 ): { left: number; top: number; hung: boolean } {
   const M = 4;
   const tries = [
@@ -113,16 +117,36 @@ export function placeClear(
     [at.x - size.w - 40, at.y - size.h / 2],
     [at.x - size.w / 2, at.y + 28],
   ];
-  let first: { left: number; top: number; hung: boolean } | undefined;
-  for (const [i, [l, t]] of tries.entries()) {
+  if (keep.length) {
+    // Round the anchor's box: above, below, right, left of it.
+    const k = {
+      left: Math.min(...keep.map((r) => r.left)),
+      right: Math.max(...keep.map((r) => r.right)),
+      top: Math.min(...keep.map((r) => r.top)),
+      bottom: Math.max(...keep.map((r) => r.bottom)),
+    };
+    const cx = (k.left + k.right) / 2 - size.w / 2;
+    const cy = (k.top + k.bottom) / 2 - size.h / 2;
+    tries.push(
+      [cx, k.top - CARD_GAP - size.h],
+      [cx, k.bottom + CARD_GAP],
+      [k.right + CARD_GAP, cy],
+      [k.left - CARD_GAP - size.w, cy],
+    );
+  }
+  const spots = tries.map(([l, t], i) => {
     const left = Math.min(Math.max(l, M), Math.max(M, vp.w - size.w - M));
     const top = Math.min(Math.max(t, M), Math.max(M, vp.h - size.h - M));
-    const p = { left, top, hung: i === 0 && top === t };
-    first ??= p;
-    const r = { left, right: left + size.w, top, bottom: top + size.h };
-    if (!avoid.some((a) => overlaps(r, a))) return p;
+    return { left, top, hung: i === 0 && top === t };
+  });
+  // ponytail: three passes (all clear, anchor and panels clear, panels clear), then the first spot clamped.
+  for (const no of [[...avoid, ...keep, ...soft], [...avoid, ...keep], avoid]) {
+    for (const p of spots) {
+      const r = { left: p.left, right: p.left + size.w, top: p.top, bottom: p.top + size.h };
+      if (!no.some((a) => overlaps(r, a))) return p;
+    }
   }
-  return { ...(first as { left: number; top: number }), hung: false }; // ponytail: no clear spot: stay above, clamped
+  return { ...spots[0], hung: false };
 }
 
 /** The detail a card shows at a distance: `full` below 45 units, `label` below 110, else `none`. */

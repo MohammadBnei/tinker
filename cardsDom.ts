@@ -28,6 +28,10 @@ export interface CardInput {
   tools?: HTMLElement | null;
   /** The panels over the map: the selected card keeps clear of them and stays on screen. */
   avoid?: readonly Rect[];
+  /** What the selected card is about (its token and chip, or its mesh and label): the card never covers it. */
+  keep?: readonly Rect[];
+  /** Other chips: the selected card stands clear of them when it can. */
+  soft?: readonly Rect[];
 }
 
 export interface CardsDom {
@@ -319,7 +323,14 @@ export function createCardsDom(
     for (const card of placed) {
       const node = byId.get(card.id);
       if (!node || !shown.has(node)) continue;
-      const at = placeClear(card, node, viewport, input.avoid ?? []);
+      const at = placeClear(
+        card,
+        node,
+        viewport,
+        input.avoid ?? [],
+        card.priority === CARD_PRIORITY.selected ? input.keep : undefined,
+        card.priority === CARD_PRIORITY.selected ? input.soft : undefined,
+      );
       node.el.classList.toggle('moved', !at.hung);
       node.el.style.transform = `translate3d(${at.left}px, ${at.top}px, 0)`;
       node.el.style.opacity = '1';

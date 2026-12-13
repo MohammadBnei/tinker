@@ -76,6 +76,37 @@ describe('placeClear', () => {
   test('above its anchor when clear', () => {
     expect(placeClear({ x: 500, y: 300 }, size, vp, [bar])).toEqual({ left: 450, top: 260, hung: true });
   });
+  test('never covers its anchor, and prefers spots clear of other chips', () => {
+    const anchor = { left: 440, right: 560, top: 230, bottom: 330 }; // the token and its chip, padded
+    const above = placeClear({ x: 500, y: 300 }, size, vp, [], [anchor]);
+    const r = { left: above.left, right: above.left + size.w, top: above.top, bottom: above.top + size.h };
+    expect(r.right <= anchor.left || r.left >= anchor.right || r.bottom <= anchor.top || r.top >= anchor.bottom).toBe(
+      true,
+    );
+    const chip = { left: 400, right: 600, top: 150, bottom: 225 }; // another chip where it would stand
+    const soft = placeClear({ x: 500, y: 300 }, size, vp, [], [anchor], [chip]);
+    expect(
+      soft.top < chip.bottom &&
+        soft.top + size.h > chip.top &&
+        soft.left < chip.right &&
+        soft.left + size.w > chip.left,
+    ).toBe(false);
+    // Nothing else fits: the anchor still wins over the soft rects.
+    const hemmed = placeClear(
+      { x: 500, y: 300 },
+      size,
+      vp,
+      [],
+      [anchor],
+      [{ left: 0, right: 1000, top: 0, bottom: 800 }],
+    );
+    expect(
+      hemmed.top + size.h <= anchor.top ||
+        hemmed.left + size.w <= anchor.left ||
+        hemmed.left >= anchor.right ||
+        hemmed.top >= anchor.bottom,
+    ).toBe(true);
+  });
   test('moves beside the anchor off a panel, and stays on screen', () => {
     const p = placeClear({ x: 500, y: 70 }, size, vp, [bar]);
     expect(p.hung).toBe(false);
