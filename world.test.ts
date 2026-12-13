@@ -511,7 +511,8 @@ const TOY: WorldShape = (() => {
 
 describe('step: everyone switches, the allow hook', () => {
   const set = (target: string, actor: string, on: boolean) => ({ at: 0, target, actor, set: on });
-  test('a non-owner switch takes and is logged by its actor; contradictions resolve by actor order', () => {
+  test('a non-owner switch takes and is logged by its actor; only switches that change the state count, the last in actor order wins', () => {
+    expect(lines(CLUSTER, 1, [set('up-n1', 'a', false), set('up-n1', 'b', true)])).toEqual(['1 up-n1 off by a']);
     expect(lines(CLUSTER, 1, [set('up-n1', 'kwatch', false)])).toEqual(['1 up-n1 off by kwatch']);
     expect(lines(CLUSTER, 1, [set('up-n1', 'b', false), set('up-n1', 'a', true), set('up-n1', 'c', false)])).toEqual([
       '1 up-n1 off by c',

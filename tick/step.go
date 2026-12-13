@@ -50,7 +50,7 @@ func nonNil[T any](s []T) []T {
 }
 
 // Allow is a host's check of one wish, run first, before any engine rule. "" allows it; any other text refuses it and
-// Step logs {refused, reason} like an engine refusal. Pure: no clock, no state. Edits (Place, Link, Remove, Reset) get
+// Step logs {refused, reason} like an engine refusal. Pure: no clock, no state; it gets a copy of the wish and must not change it. Edits (Place, Link, Remove, Reset) get
 // no hook; the host checks before it calls. A freeze is the host's rule too: it stops calling Step, or allows nothing.
 type Allow func(w Wish) string
 
@@ -107,7 +107,16 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 			events = append(events, Event{T: "refused", Tick: t, Wish: wish, Reason: reason})
 		}
 		if allow != nil {
-			if reason := allow(wish); reason != "" {
+			cp := wish // the hook gets a copy: it must not change the wish
+			if wish.Set != nil {
+				s := *wish.Set
+				cp.Set = &s
+			}
+			if wish.Key != nil {
+				k := *wish.Key
+				cp.Key = &k
+			}
+			if reason := allow(cp); reason != "" {
 				refuse(reason)
 				continue
 			}
@@ -128,7 +137,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 				on := slices.ContainsFunc(m.Claims, func(c Claim) bool { return c.Node == target.ID && c.Key == "" })
 				if on != *wish.Set {
 					switches[target.ID] = *wish.Set
-					switchers[target.ID] = wish.Actor // two switches of one state in a tick: the last in actor order wins
+					switchers[target.ID] = wish.Actor // a switch that differs from the state at t-1 counts; of those the last in actor order wins
 				}
 			}
 			continue

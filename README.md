@@ -238,10 +238,11 @@ ring → `clock`.
   world state Thing with `start: 'on'` holds from the first world (`baseline`, since 0), so a switch is named by its
   healthy fact (`node-1 online`, `database up`) and turning it off is the fault; the presets read faults
   through a NOT (`auth down`, and NotReady as a wait over NOT online). Then it latches as any state: any actor
-  switches it off or on (the log names who; a host gates it with the allow hook, `Allow` in Go, `allow` in TS: pure,
-  "" allows, else the refusal reason, checked first per wish; two contradictory switches in one tick resolve by actor
-  order, the last wins; edits get no hook, the host checks before it edits; a freeze is a host rule, no engine code), and a set input turns it on again. It never rises at the start (a count, a cause-fed source
-  and a gate see no change at tick 1), and a wait reads a told claim of the first world as held for any delay. An
+  switches it off or on (the log names who; a host gates it with the allow hook, `Allow` in Go, `allow` in TS: pure, gets a copy
+  of the wish, "" allows, else the refusal reason, checked first per wish; in one tick only a switch that differs from the state at
+  t-1 counts, and of those the last in actor order wins, so a switch back to the old value does nothing; edits get no hook,
+  the host checks before it edits; a freeze is a host rule, no engine code), and a set input turns it on again. It never rises at
+  the start (a count, a cause-fed source and a gate see no change at tick 1), and a wait reads a told claim of the first world as held for any delay. An
   item's state cannot start on (`parseWorld` refuses it: it has no claim before its item exists). Its why-leaf is `on
   at 0`; the card says `is on from the start`.
 - A wait takes a NOT input from a world fact (R8): it reads lit from the tick its node fell, kept in

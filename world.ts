@@ -434,7 +434,8 @@ export function blockers(world: WorldShape, item: Item): Blocker[] {
 /**
  * A host's check of one wish, run first, before any engine rule. '' allows it; any other text refuses it and step logs
  * {refused, reason} like an engine refusal. Pure. Edits get no hook (the host checks before it calls); a freeze is the
- * host's rule too. Switches that contradict in one tick resolve by actor order: the last wins.
+ * host's rule too. Within one tick only a switch that differs from the state at t-1 counts, and of those the last in actor order wins;
+ * a switch back to the old value does nothing. The hook must not change the wish (step hands it a copy).
  */
 export type Allow = (wish: Wish) => string;
 
@@ -488,7 +489,7 @@ export function step(
     const refuse = (reason: string): void => {
       events.push({ t: 'refused', tick: t, wish, reason });
     };
-    const host = allow?.(wish);
+    const host = allow?.({ ...wish });
     if (host) {
       refuse(host);
       continue;
