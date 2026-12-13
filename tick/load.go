@@ -41,7 +41,7 @@ func checkMarking(g *graph.Graph, m Marking) error {
 			flows[LinkID(e)] = true
 		}
 	}
-	item := scopes(g)
+	scope := Index(g).ScopeOf()
 	subjects := map[string]bool{}
 	live := map[string]bool{}
 	for i, it := range m.Items {
@@ -82,7 +82,7 @@ func checkMarking(g *graph.Graph, m Marking) error {
 			f(CodeClaim, at, "node must be a When or a state Thing")
 			continue
 		}
-		if item[c.Node] && !live[c.Key] || !item[c.Node] && c.Key != "" {
+		if inItem := scope[c.Node] == ScopeItem; inItem && !live[c.Key] || !inItem && c.Key != "" {
 			f(CodeClaim, at, "key must be '' for a world node, else a live item's key")
 			continue
 		}
@@ -106,5 +106,5 @@ func checkMarking(g *graph.Graph, m Marking) error {
 			f(CodeMem, k, "must be an integer >= 1")
 		}
 	}
-	return joinFaults(fs)
+	return JoinFaults(fs)
 }

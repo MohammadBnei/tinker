@@ -1,8 +1,8 @@
 package tick
 
 import (
+	"cmp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -24,8 +24,9 @@ func Form(kind string) (form, behaviour string) { f := forms[kind]; return f[0],
 func inOrder(g *graph.Graph) ([]graph.Node, []graph.Edge) {
 	ns := slices.Clone(g.Nodes())
 	es := slices.Clone(g.Edges())
-	sort.SliceStable(ns, func(i, j int) bool { return ordOf(ns[i].Attrs) < ordOf(ns[j].Attrs) })
-	sort.SliceStable(es, func(i, j int) bool { return ordOf(es[i].Attrs) < ordOf(es[j].Attrs) })
+	byOrd := func(a, b map[string]string) int { return cmp.Compare(ordOf(a), ordOf(b)) }
+	slices.SortStableFunc(ns, func(a, b graph.Node) int { return byOrd(a.Attrs, b.Attrs) })
+	slices.SortStableFunc(es, func(a, b graph.Edge) int { return byOrd(a.Attrs, b.Attrs) })
 	return ns, es
 }
 
@@ -174,7 +175,7 @@ func appendMem(b []byte, m Marking) []byte {
 	for k := range m.Mem {
 		mk = append(mk, k)
 	}
-	sort.Strings(mk)
+	slices.Sort(mk)
 	for _, k := range mk {
 		b = strconv.AppendInt(append(graph.AppendString(sep(b), k), ':'), int64(m.Mem[k]), 10)
 	}

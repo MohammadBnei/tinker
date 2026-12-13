@@ -1,13 +1,12 @@
 package tick
 
 import (
+	"cmp"
 	"errors"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"git.bnei.dev/MohammadBnei/tinker/graph"
 )
@@ -102,13 +101,16 @@ func idOK(s string) bool {
 	return s != ""
 }
 
-// jsSpace is the ECMAScript WhiteSpace and LineTerminator set, which is what JS's \s matches (Go's regexp \s is narrower).
+// jsSpace is the ECMAScript WhiteSpace and LineTerminator set, which is what JS's \s matches (Go's regexp \s is
+// narrower). The 17 Zs code points are listed by hand, so the core does not pull in the unicode tables.
 func jsSpace(r rune) bool {
 	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0xfeff, 0x2028, 0x2029:
+	case '\t', '\n', '\v', '\f', '\r', 0xfeff, 0x2028, 0x2029, // tab, line breaks, BOM, LS, PS
+		' ', 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+		0x202f, 0x205f, 0x3000: // Zs
 		return true
 	}
-	return unicode.Is(unicode.Zs, r)
+	return false
 }
 
 // SubjectOK is world.ts SUBJECT, /^[^@\s]+$/, by hand.
@@ -145,31 +147,16 @@ func ParseKey(s string) (subject string, version int, ok bool) {
 	return subject, version, SubjectOK(subject)
 }
 
-func joinFaults(fs []*graph.Fault) error {
-	sort.SliceStable(fs, func(i, j int) bool {
-		a, b := fs[i], fs[j]
-		if a.Code != b.Code {
-			return a.Code < b.Code
-		}
-		if a.At != b.At {
-			return a.At < b.At
-		}
-		return a.Say < b.Say
+// JoinFaults sorts faults by code, place and text and joins them: the one way tick and its hosts report many.
+func JoinFaults(fs []*graph.Fault) error {
+	slices.SortStableFunc(fs, func(a, b *graph.Fault) int {
+		return cmp.Or(cmp.Compare(a.Code, b.Code), cmp.Compare(a.At, b.At), cmp.Compare(a.Say, b.Say))
 	})
 	errs := make([]error, len(fs))
 	for i, f := range fs {
 		errs[i] = f
 	}
 	return errors.Join(errs...)
-}
-
-// scopes is ScopeOf as a set: true is item scope.
-func scopes(g *graph.Graph) map[string]bool {
-	item := map[string]bool{}
-	for id, s := range Index(g).ScopeOf() {
-		item[id] = s == ScopeItem
-	}
-	return item
 }
 
 // Check is the rest of v5's parseWorld, the rules a Schema cannot state: attr values and ranges, attrs that name nodes,
@@ -180,7 +167,7 @@ func scopes(g *graph.Graph) map[string]bool {
 func Check(g *graph.Graph) error {
 	var fs []*graph.Fault
 	f := func(code, at, say string) { fs = append(fs, &graph.Fault{Code: code, At: at, Say: say}) }
-	item := scopes(g)
+	scope := Index(g).ScopeOf()
 	causes := map[string]int{}
 	wished := map[string]bool{}
 	authority := map[string]bool{}
@@ -276,7 +263,7 @@ func Check(g *graph.Graph) error {
 		if r, ok := a[AttrRoute]; ok && !slices.Contains(Routes, r) {
 			f(CodeRoute, n.ID, "route must be first-fit or least-loaded")
 		}
-		if s, ok := a[AttrStart]; ok && (s != "on" || item[n.ID]) {
+		if s, ok := a[AttrStart]; ok && (s != "on" || scope[n.ID] == ScopeItem) {
 			f(CodeStart, n.ID, "start is on, on a state that is not an item's")
 		}
 		fed := n.Kind == KindSource && causes[n.ID] > 0
@@ -321,11 +308,11 @@ func Check(g *graph.Graph) error {
 		case EdgeCause:
 			if s, ok := a[AttrNot]; ok {
 				if !(s == "true" && (to.Kind == KindAny || to.Kind == KindAll ||
-					to.Kind == KindWait && !holds(from.Kind) && !item[from.ID])) {
+					to.Kind == KindWait && !holds(from.Kind) && scope[from.ID] != ScopeItem)) {
 					f(CodeNot, at, "not is true, into an any or all, or into a wait from a world fact")
 				}
 			}
-			if to.Kind == KindSource && item[from.ID] {
+			if to.Kind == KindSource && scope[from.ID] == ScopeItem {
 				f(CodeCauseTo, at, "a cause into a source starts at a world node")
 			}
 			if holds(from.Kind) {
@@ -349,7 +336,7 @@ func Check(g *graph.Graph) error {
 			}
 		}
 	}
-	return joinFaults(fs)
+	return JoinFaults(fs)
 }
 
 func has(m map[string]string, k string) bool { _, ok := m[k]; return ok }
