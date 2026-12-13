@@ -47,7 +47,7 @@ func TestEdgeKindEndpoints(t *testing.T) {
 }
 
 // TestImportFence keeps the core, the present view and its theme TinyGo-safe: none of these may appear anywhere in
-// their dependencies. The json packages (v5json, themejson) are the codecs and are left out.
+// their dependencies. The codecs v5json and themejson are left out, by exact path.
 func TestImportFence(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not on PATH")
@@ -56,9 +56,15 @@ func TestImportFence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
+	mod, err := exec.Command("go", "list", "-m").Output()
+	if err != nil {
+		t.Fatalf("go list -m: %v", err)
+	}
+	root := strings.TrimSpace(string(mod))
+	codec := map[string]bool{root + "/tick/v5json": true, root + "/tick/present/theme/themejson": true}
 	args := []string{"list", "-deps"}
 	for _, p := range strings.Fields(string(all)) {
-		if !strings.HasSuffix(p, "json") {
+		if !codec[p] {
 			args = append(args, p)
 		}
 	}
