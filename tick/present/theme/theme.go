@@ -1,21 +1,25 @@
 // Package theme owns the theme rules a projector's look must keep: every name the library exports has a look, hue
 // belongs to status alone ("trust is never a hue"), and every status and every hue comes with a glyph (plan B8, so
 // colour never carries a meaning by itself). The colour math (contrast, deuteranopia) stays in the TS projector.
-// The package imports nothing: a Theme is decoded from JSON in theme/themejson, so the core keeps the TinyGo fence.
+// The package imports only present's name lists: a Theme is decoded from JSON in theme/themejson, so the core keeps the TinyGo fence.
 package theme
 
-import "sort"
+import (
+	"sort"
 
-// The names a theme must cover. Go owns them; present.ts holds the same lists until slice 4 deletes it.
-// ponytail: tick/present will export its own NodeStates, Statuses, Marks and KeySlots; point these at them then.
+	"git.bnei.dev/MohammadBnei/tinker/tick/present"
+)
+
+// The names a theme must cover. The view's own lists (node states, statuses, marks, key slots) are tick/present's,
+// the one owner; this package reads those lists and nothing else of present.
 var (
-	Statuses   = []string{"ok", "pending", "failed", "expired"}
-	NodeStates = []string{"idle", "held", "waiting", "yourTurn", "win", "fail"}
+	Statuses   = present.Statuses
+	NodeStates = present.NodeStates
 	Forms      = []string{"Thing", "Store", "When"}
 	Behaviours = []string{"press", "state", "queue", "any", "all", "clock", "count", "wait", "plain"}
-	Marks      = []string{"unknown", "stale", "switch"}
+	Marks      = present.Marks
 	LinkKinds  = []string{"flow", "cause", "wish"}
-	KeySlots   = []string{"slot1", "slot2", "slot3", "slot4"}
+	KeySlots   = present.KeySlots
 )
 
 // Look is one name's look: a hue (#rrggbb), a glyph and a shape, each the projector's own.
