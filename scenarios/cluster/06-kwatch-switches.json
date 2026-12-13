@@ -16,5 +16,23 @@
       "set": true
     }
   ],
-  "events": ["2 up-n1 off by kwatch", "4 up-n1 on by kwatch"]
+  "events": ["2 up-n1 off by kwatch", "4 up-n1 on by kwatch"],
+  "why": {
+    "5": {
+      "game": [
+        "#game waits at node:node-1 since 0 for evict-n1",
+        "evict-n1 never on: notready-n1 off",
+        "notready-n1 never on: not up-n1 held 1 of 5",
+        "up-n1 off at 2 by kwatch"
+      ]
+    },
+    "8": {
+      "game": [
+        "#game waits at node:node-1 since 0 for evict-n1",
+        "evict-n1 never on: notready-n1 off",
+        "notready-n1 never on: up-n1 on",
+        "up-n1 on at 4 by kwatch"
+      ]
+    }
+  }
 }

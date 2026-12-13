@@ -127,8 +127,8 @@ func TestStoryWhy(t *testing.T) {
 			}
 		}
 	}
-	if n != 21 {
-		t.Fatalf("want 21 stories with a why, got %d", n)
+	if n != 22 {
+		t.Fatalf("want 22 stories with a why, got %d", n)
 	}
 }
 
