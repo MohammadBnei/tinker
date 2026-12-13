@@ -53,25 +53,25 @@ full cluster and its services. Each step's solution is a recorded story under `s
 The Go core (`graph/`, `tick/`, `tick/present/`, `corpus/`, module `git.bnei.dev/MohammadBnei/tinker`) uses these words, one meaning each (mountain
 `plan/34`):
 
-| Word                          | Meaning                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| Graph, Node, Edge             | the core's data                                                          |
-| Kind                          | every name the Schema declares (never "Type")                            |
-| Schema                        | the kinds, as data: ends, Symmetric, Acyclic, MaxIn, Trust, Attrs        |
-| Junction                      | a node kind that costs 0 hops on a walk                                  |
-| A, B                          | an edge's two ends; an edge has no id, its identity is its kind and ends |
-| Attrs                         | free key-value pairs (a node's x and z are attrs the core ignores)       |
-| Evidence `{Kind, Ref, Say}`   | why an edge exists                                                       |
-| Trust                         | checked or unchecked: drawn as a mark, never a hue                       |
-| Status                        | a work outcome (ok, pending, failed, expired): owns hue                  |
-| Walk, Reach `{ID, Hops, Via}` | one shortest-path tree from a focus; Path reads Via                      |
-| Hops                          | distance from the focus                                                  |
-| Marking                       | the tick's moving state (items, claims, memory, tick)                    |
-| Item, Claim, Wish, Event      | a token, a latched fact, a press, one log entry of a tick step (`tick/`) |
-| Flags                         | badge names beside a node (unknown, stale, switch), handed in by a host  |
-| View                          | what `present.Present` returns for one tick: nodes, items, buttons       |
-| Why chain, why card           | the answer to "why is this here", read from the event log                |
-| Corpus                        | the sign language of `corpus/`; `Validate` owns its rules                |
+| Word                          | Meaning                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Graph, Node, Edge             | the core's data                                                                                                                              |
+| Kind                          | every name the Schema declares (never "Type")                                                                                                |
+| Schema                        | the kinds, as data: ends, Symmetric, Acyclic, MaxIn, Trust, Attrs                                                                            |
+| Junction                      | a node kind that costs 0 hops on a walk                                                                                                      |
+| A, B                          | an edge's two ends; an edge has no id, its identity is its kind and ends                                                                     |
+| Attrs                         | free key-value pairs (a node's x and z are attrs the core ignores)                                                                           |
+| Evidence `{Kind, Ref, Say}`   | why an edge exists                                                                                                                           |
+| Trust                         | checked or unchecked: drawn as a mark, never a hue                                                                                           |
+| Status                        | a work outcome (ok, pending, failed, expired): owns hue                                                                                      |
+| Walk, Reach `{ID, Hops, Via}` | one shortest-path tree from a focus; Path reads Via                                                                                          |
+| Hops                          | distance from the focus                                                                                                                      |
+| Marking                       | the tick's moving state (items, claims, memory, tick)                                                                                        |
+| Item, Claim, Wish, Event      | a token, a latched fact, a press, one log entry of a tick step (`tick/`)                                                                     |
+| Flags                         | names from `Marks` (unknown, stale, switch) that a host hands in per node                                                                    |
+| View                          | what `present.Present` returns for one tick: nodes, items, buttons and status                                                                |
+| Why chain, why card           | the steps showing why an item is where it is, from the marking and the log; the card is the chain in plain words, and can explain a node too |
+| Corpus                        | a system written down in the v0 sign language (`corpus/`); `Validate` owns the rules, its `Schema` is vocabulary only                        |
 
 ## Credits and license
 
