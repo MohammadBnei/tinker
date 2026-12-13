@@ -67,6 +67,7 @@ The Go core (`graph/`, module `git.bnei.dev/MohammadBnei/tinker`) uses these wor
 | Walk, Reach `{ID, Hops, Via}` | one shortest-path tree from a focus; Path reads Via                      |
 | Hops                          | distance from the focus                                                  |
 | Marking                       | the tick's moving state (items, claims, memory, tick)                    |
+| Item, Claim, Wish, Event      | a token, a latched fact, a press, one log entry of a tick step (`tick/`) |
 | Flags                         | today's MARKS (unknown, stale, switch)                                   |
 
 ## Credits and license
