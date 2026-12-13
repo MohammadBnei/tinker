@@ -30,6 +30,11 @@ jobs:
       - run: bun test
       - run: bun tick/testdata/record.ts --check
       - run: bun run build
+      - name: the page stays under 1,000,000 bytes (items.html and its js, as one ConfigMap holds them)
+        run: |
+          size=$(cat dist/*.html dist/*.js | wc -c)
+          echo "page bytes: $size"
+          test "$size" -le 1000000
 
   go:
     runs-on: ubuntu-latest
