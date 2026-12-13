@@ -1,16 +1,18 @@
-// The sandbox theme (theme.ts) and checkTheme (present.ts): the theme covers every exported name and keeps
-// every rule; it gives the same looks the page drew before it existed; each rule catches what it is for.
+// The sandbox theme (theme.ts): the colour math (checkColours, checkIdentity) and the page's own looks. Coverage and glyph rules are Go's (tick/present/theme).
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import wasmUrl from './assets/tinker.wasm' with { type: 'file' };
+import { engineFrom, NODE_STATES, type Wish } from './engine';
 import { LADDER_PRESETS } from './ladder';
-import { checkTheme, KEY_SLOTS, keySlot, NODE_STATES, present, type Theme } from './present';
 import {
   BACKGROUND,
+  checkColours,
   checkIdentity,
   ICONS,
   KEY_HUE,
+  KEY_SLOTS,
   LINK_ARROW,
   LINK_TEXTURE,
   NEUTRAL_LIT,
@@ -23,10 +25,12 @@ import {
   skinOf,
   statusCuts,
   steadyStatus,
+  type Theme,
   themeFor,
 } from './theme';
-import { OWNER, step, type Wish, type WorldEvent } from './world';
 import { WORLD_PRESETS } from './worlds';
+
+const wasm = await Bun.file(wasmUrl).arrayBuffer();
 
 /** The sandbox theme with `edit` applied to a deep copy. */
 const variant = (edit: (t: Theme) => void): Theme => {
@@ -39,11 +43,6 @@ describe('the sandbox theme', () => {
   test('is the Go fixture (bun tick/present/theme/testdata/record.ts)', () => {
     const file = join(import.meta.dir, 'tick/present/theme/testdata/sandbox.json');
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(SANDBOX_THEME);
-  });
-
-  test('keeps every rule, alone and against every preset', () => {
-    expect(checkTheme(SANDBOX_THEME)).toEqual([]);
-    for (const world of Object.values(WORLD_PRESETS)) expect(checkTheme(themeFor(world), world)).toEqual([]);
   });
 
   test('domain icons: each named once, and the presets the owner plays get them', () => {
@@ -107,12 +106,6 @@ describe('the sandbox theme', () => {
     expect(contrast(NEUTRAL_LIT, BACKGROUND)).toBeGreaterThanOrEqual(3);
     expect(contrast(NEUTRAL_LIT, NEUTRAL_UNLIT)).toBeGreaterThanOrEqual(3);
   });
-
-  test('a key keeps its slot across versions', () => {
-    expect(keySlot('fleet-7@1')).toBe(keySlot('fleet-7@2'));
-    expect(keySlot('fleet-7')).toBe(keySlot('fleet-7@3'));
-    expect(KEY_SLOTS).toContain(keySlot('101'));
-  });
 });
 
 describe('checkIdentity', () => {
@@ -139,57 +132,9 @@ describe('checkIdentity', () => {
   });
 });
 
-describe('checkTheme', () => {
-  test('every name has an entry, and nothing else does', () => {
-    const t = variant((t) => {
-      delete (t.nodeState as Partial<Theme['nodeState']>).win;
-      delete (t.behaviour as Partial<Theme['behaviour']>).plain;
-      (t.status as Record<string, object>).late = { glyph: '!' };
-      delete (t.key as Partial<Theme['key']>).slot4;
-    });
-    expect(checkTheme(t)).toEqual([
-      'status.late: not a name',
-      'nodeState.win: missing',
-      'behaviour.plain: missing',
-      'key.slot4: missing',
-    ]);
-  });
-
-  test('hue for status only, always with a glyph', () => {
-    const t = variant((t) => {
-      t.form.Store.hue = '#0072b2';
-      t.form.Store.glyph = '▤';
-      t.nodeState.held.hue = '#56b4e9';
-      t.nodeState.held.glyph = '◆';
-      t.status.ok.glyph = undefined;
-      t.nodeState.win.glyph = undefined;
-    });
-    expect(checkTheme(t)).toEqual([
-      'status.ok: a hue needs a glyph',
-      'nodeState.held: a hue only on a status (or a status-like node state, with a status hue)',
-      'nodeState.win: a hue needs a glyph',
-      'form.Store: a hue only on a status (or a status-like node state, with a status hue)',
-    ]);
-  });
-
-  test('a status needs a glyph or a hue; an empty hue is no hue; stray keys come sorted', () => {
-    const t = variant((t) => {
-      t.status.ok.glyph = undefined;
-      t.status.ok.hue = undefined;
-      t.status.failed.hue = '';
-      t.status.failed.glyph = undefined;
-      (t.mark as Record<string, object>).zeta = { glyph: 'z' };
-      (t.mark as Record<string, object>).alpha = { glyph: 'a' };
-    });
-    expect(checkTheme(t).filter((e) => !e.includes('contrast') && !e.includes('deuteranopia'))).toEqual([
-      'mark.alpha: not a name',
-      'mark.zeta: not a name',
-      'status.ok: a status needs a glyph',
-      'status.failed: a status needs a glyph',
-      // the emptied hues no longer back these status-like node states
-      'nodeState.win: a hue only on a status (or a status-like node state, with a status hue)',
-      'nodeState.fail: a hue only on a status (or a status-like node state, with a status hue)',
-    ]);
+describe('checkColours', () => {
+  test('the sandbox theme keeps the colour rules', () => {
+    expect(checkColours(SANDBOX_THEME)).toEqual([]);
   });
 
   test('deuteranopia: status and key hues stay apart; status hues keep contrast', () => {
@@ -199,58 +144,25 @@ describe('checkTheme', () => {
       t.key.slot2 = '#8c8c00';
       t.status.expired.hue = '#1a1a1a';
     });
-    expect(checkTheme(t)).toEqual([
+    expect(checkColours(t)).toEqual([
       'status.expired: contrast under 3:1 on the background',
       'status.failed and key.slot2: one hue under deuteranopia',
     ]);
   });
 
-  test('each meaning shown once', () => {
+  test('a key that is a status hue is one look', () => {
     const t = variant((t) => {
-      t.nodeState.fail.glyph = '◆';
       t.key.slot1 = '#0072b2';
     });
-    expect(checkTheme(t)).toEqual([
-      "nodeState.fail: glyph ◆ is also held's",
-      'key.slot1: #0072b2 is a status hue',
-      'status.ok and key.slot1: one hue under deuteranopia',
-    ]);
+    expect(checkColours(t)).toEqual(['status.ok and key.slot1: one hue under deuteranopia']);
   });
 
-  test('a status hue sits only on a status-like node state (waiting, yourTurn, win, fail)', () => {
-    const t = variant((t) => {
-      t.nodeState.held.hue = '#0072b2'; // a status hue, but held is not status-like
-      t.nodeState.waiting.hue = '#d55e00'; // status-like: any status hue is allowed
-    });
-    expect(checkTheme(t)).toEqual([
-      'nodeState.held: a hue only on a status (or a status-like node state, with a status hue)',
-    ]);
-  });
-
-  test('deuteranopia: only a status may be a neutral; two grey keys are one look', () => {
+  test('only a status may be a neutral; two grey keys are one look', () => {
     const t = variant((t) => {
       t.key.slot1 = '#777777';
       t.key.slot2 = '#7a7a7a';
     });
-    expect(checkTheme(t)).toContain('key.slot1 and key.slot2: one hue under deuteranopia');
-  });
-
-  test('skins: an id or an exported name, never empty, as words', () => {
-    const world = WORLD_PRESETS['fleet-loop'];
-    const t = variant((t) => {
-      t.skins = { Thing: 'orb', pr: 'mill', nowhere: 'forge', ci: '' };
-    });
-    expect(checkTheme(t, world)).toEqual(['skins.nowhere: not an id or a name', 'skins.ci: empty']);
-    expect(checkTheme(t)).toEqual(['skins.ci: empty']);
-  });
-
-  test('words: an id or an exported name, never empty', () => {
-    const world = WORLD_PRESETS['fleet-loop'];
-    const t = variant((t) => {
-      t.words = { pr: 'the pull request', yourTurn: 'your move', claim: 'switched', nowhere: 'x', ci: ' ' };
-    });
-    expect(checkTheme(t, world)).toEqual(['words.nowhere: not an id or a name', 'words.ci: empty']);
-    expect(checkTheme(t)).toEqual(['words.ci: empty']);
+    expect(checkColours(t)).toContain('key.slot1 and key.slot2: one hue under deuteranopia');
   });
 });
 
@@ -260,22 +172,20 @@ describe('checkTheme', () => {
  */
 function realStatuses(): [string, string][] {
   const out: [string, string][] = [];
-  const opts = { frac: 0, words: SANDBOX_THEME.words };
+  const e = engineFrom(wasm);
+  e.words(SANDBOX_THEME.words ?? {});
   for (const [name, start] of Object.entries({ ...WORLD_PRESETS, ...LADDER_PRESETS })) {
-    let world = start;
-    const log: WorldEvent[] = [];
-    const presses = world.nodes.filter((n) => n.behaviour === 'press').map((n) => n.id);
-    const switches = present(world, [], opts).nodes.flatMap((n) => (n.switch ? [n.id] : []));
+    e.load(start);
+    const presses = start.nodes.filter((n) => n.behaviour === 'press').map((n) => n.id);
+    const switches = e.view().nodes.flatMap((n) => (n.switch ? [n.id] : []));
     const seen = new Set<string>();
     for (let t = 0; t < 120; t++) {
-      const wishes: Wish[] = t < 3 ? presses.map((target) => ({ target, actor: OWNER })) : [];
+      const wishes: Wish[] = t < 3 ? presses.map((target) => ({ target, actor: 'owner' })) : [];
       const flip = ({ 10: 0, 40: 1, 80: 0 } as Record<number, number>)[t];
       const sw = flip === undefined ? undefined : switches[flip];
-      if (sw) wishes.push({ target: sw, actor: OWNER, set: t === 80 });
-      const r = step(world, wishes);
-      world = r.world;
-      log.push(...r.events);
-      seen.add(present(world, log, opts).status);
+      if (sw) wishes.push({ target: sw, actor: 'owner', set: t === 80 });
+      e.step(wishes);
+      seen.add(e.view().status);
     }
     for (const s of seen) out.push([name, s]);
   }
@@ -308,7 +218,7 @@ describe('steadyStatus: the live region holds no running count', () => {
 
 describe('pausedStatus: a paused line never says moving', () => {
   const real = realStatuses().map(([, s]) => s);
-  test('present.ts still words a moving item "#N moving A → B" (the phrase pausedStatus rewrites)', () => {
+  test('the engine still words a moving item "#N moving A → B" (the phrase pausedStatus rewrites)', () => {
     expect(real.some((s) => /#\S+ moving \S.* → /.test(s))).toBe(true);
   });
   test('every real line, paused, has no "moving" left', () => {

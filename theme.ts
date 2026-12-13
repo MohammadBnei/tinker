@@ -2,8 +2,7 @@
 // then the same looks as the numbers three.js and the old `/` page read, and the page's own neutrals, which
 // name nothing in the library. Pure: no three.js and no DOM. theme.test.ts runs checkTheme on it.
 
-import { NODE_STATES, type NodeState } from './engine';
-import type { LineTexture, Theme } from './present';
+import { type Behaviour, type Form, type LinkKind, NODE_STATES, type NodeState } from './engine';
 import type { LinkKind as ModelLinkKind } from './render';
 
 /** What a status names: done well, still going, done badly, run out. */
@@ -22,6 +21,36 @@ export const KEY_SLOTS = ['slot1', 'slot2', 'slot3', 'slot4'] as const;
 export type KeySlot = (typeof KEY_SLOTS)[number];
 /** N, the number of identity slots: an item's `slot` is 0..SLOTS-1. */
 export const SLOTS = KEY_SLOTS.length;
+
+/** One name's look: a hue (`#rrggbb`), a glyph and a shape, each the projector's own. */
+export interface Look {
+  hue?: string;
+  glyph?: string;
+  shape?: string;
+}
+
+export type LineTexture = 'solid' | 'dashed' | 'dotted';
+
+/**
+ * A projector's looks for every name the library exports (Go's tick/present/theme.Check owns the coverage and glyph
+ * rules; checkColours below owns the colour math).
+ */
+export interface Theme {
+  name: string;
+  /** `#rrggbb`, behind the marks. */
+  background: string;
+  status: Record<Status, Look>;
+  nodeState: Record<NodeState, Look>;
+  form: Record<Form, Look>;
+  /** `plain`: a node with no behaviour. */
+  behaviour: Record<Behaviour | 'plain', Look>;
+  mark: Record<Mark, Look>;
+  link: Record<LinkKind, { texture: LineTexture; arrow: boolean }>;
+  /** `#rrggbb` per key slot: an item's token and chip. */
+  key: Record<KeySlot, string>;
+  words?: Record<string, string>;
+  skins?: Record<string, string>;
+}
 
 // Okabe-Ito blue, orange and vermillion for the statuses, a neutral grey for expired. Saturated hue is status's
 // alone: an item's identity is its slot's shape (IDENTITY_SHAPES), and its key tint is muted (checkIdentity).
@@ -147,7 +176,7 @@ export function skinOf(theme: Theme, n: { id: string; form: string; behaviour?: 
 }
 
 /**
- * Identity, research option A (identity-vs-status-research.md): an item's slot (present.ts slotOf, 0..SLOTS-1)
+ * Identity, research option A (identity-vs-status-research.md): an item's slot (tick/present slot, 0..SLOTS-1)
  * picks its token's shape, as Mini Metro's passengers and Kiali's node kinds are told apart by shape, not hue.
  */
 export const IDENTITY_SHAPES = ['circle', 'triangle', 'square', 'diamond'] as const;
@@ -157,17 +186,7 @@ export const IDENTITY_CHROMA_MAX = 16;
 /** A key tint keeps at least this CIELAB ΔE (CIE76) from every status hue that has one. */
 export const IDENTITY_STATUS_MIN = 20;
 
-const labOf = (hex: string): number[] => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
-  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
-  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-};
+const labOf = (hex: string): number[] => lab(linear(hex));
 
 /**
  * The projector's identity rules on top of checkTheme ([] when kept): one distinct shape per slot; every key tint
@@ -191,6 +210,67 @@ export function checkIdentity(theme: Theme, shapes: readonly string[] = IDENTITY
         errors.push(`key.${slot}: too near status.${s}`);
     }
   }
+  return errors;
+}
+
+/** Two hues closer than this (CIELAB ΔE) under simulated deuteranopia read as one. */
+const DEUTAN_MIN = 10;
+/** A hue closer to grey than this (CIELAB chroma) is a neutral: a glyph tells it apart, not its hue. */
+const NEUTRAL_CHROMA = 10;
+const linear = (hex: string): number[] =>
+  [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+// Machado, Oliveira and Fernandes (2009), deuteranopia at severity 1, on linear RGB.
+const DEUTAN = [
+  [0.367322, 0.860646, -0.227968],
+  [0.280085, 0.672501, 0.047413],
+  [-0.01182, 0.04294, 0.968881],
+];
+const deutan = (rgb: number[]): number[] =>
+  DEUTAN.map((row) => Math.min(1, Math.max(0, row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2])));
+const lab = ([r, g, b]: number[]): number[] => {
+  const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+const contrast = (a: string, b: string): number => {
+  const lum = (h: string): number => {
+    const [r, g, bl] = linear(h);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * The colour half of the theme rules ([] when kept; the coverage and glyph half is Go's theme.Check): each status
+ * hue has 3:1 contrast on the background, and status and key hues stay apart under simulated deuteranopia (a
+ * neutral status aside: its glyph tells it apart; a key is never let off).
+ */
+export function checkColours(theme: Theme): string[] {
+  const errors: string[] = [];
+  const hex = /^#[0-9a-f]{6}$/i;
+  const hued: [string, string][] = [
+    ...STATUSES.map((s): [string, string | undefined] => [`status.${s}`, theme.status[s]?.hue]),
+    ...KEY_SLOTS.map((s): [string, string | undefined] => [`key.${s}`, theme.key[s]]),
+  ].filter((x): x is [string, string] => x[1] !== undefined && hex.test(x[1]));
+  for (const [name, hue] of hued)
+    if (name.startsWith('status.') && hex.test(theme.background) && contrast(hue, theme.background) < 3)
+      errors.push(`${name}: contrast under 3:1 on the background`);
+  const seen = hued
+    .filter(([name, hue]) => !name.startsWith('status.') || Math.hypot(...lab(linear(hue)).slice(1)) >= NEUTRAL_CHROMA)
+    .map(([name, hue]) => [name, lab(deutan(linear(hue)))] as const);
+  for (let i = 0; i < seen.length; i++)
+    for (let j = i + 1; j < seen.length; j++) {
+      const [a, la] = seen[i];
+      const [b, lb] = seen[j];
+      if (Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]) < DEUTAN_MIN)
+        errors.push(`${a} and ${b}: one hue under deuteranopia`);
+    }
   return errors;
 }
 
