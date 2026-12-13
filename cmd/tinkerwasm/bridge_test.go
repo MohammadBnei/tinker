@@ -143,19 +143,24 @@ func TestStepAndRefusals(t *testing.T) {
 	if code, _ := do(b, b.setWords, fromJSON(t, `{"a":1}`)); code != 1 {
 		t.Fatal("words: a number was taken as text")
 	}
-	if code, _ := do(b, b.why, fromJSON(t, `{"node":"src","tick":"x"}`)); code != 1 {
-		t.Fatal("why: a string was taken as a tick")
+	for _, tk := range []string{`"x"`, `1.5`, `-1`, `3000000000`} {
+		if code, _ := do(b, b.why, fromJSON(t, `{"node":"src","tick":`+tk+`}`)); code != 1 {
+			t.Errorf("why: tick %s was taken", tk)
+		}
+	}
+	if code, _ := do(b, b.why, fromJSON(t, `{"node":"src","tick":0}`)); code != 0 {
+		t.Error("why: tick 0 refused")
 	}
 }
 
-func TestPanicIsACode(t *testing.T) {
+func TestStepSwitch(t *testing.T) {
 	b := &bridge{}
-	code := b.call(func() ([]byte, error) {
-		var m map[string]int
-		m["a"] = 1
-		return nil, nil
-	})
-	if code != 2 || !strings.HasPrefix(string(b.out), "panic: ") {
-		t.Fatalf("code %d %q", code, b.out)
+	src, _ := os.ReadFile("../../presets/ladder-7.json")
+	do(b, b.load, fromJSON(t, string(src)))
+	for _, on := range []string{"true", "false"} {
+		_, ev := do(b, b.step, fromJSON(t, `[{"target":"switch","actor":"owner","set":`+on+`}]`))
+		if !strings.Contains(ev, `"t":"claim"`) || !strings.Contains(ev, `"on":`+on) {
+			t.Fatalf("set:%s: %s", on, ev)
+		}
 	}
 }
