@@ -9,9 +9,10 @@ import { createCardsDom, type LabelMode } from './cardsDom';
 import type { HistoryEntry } from './history';
 import { createPending } from './pending';
 import { createSpikeRenderer, type SpikeRenderer } from './render';
+import { hopsOf, nextTickMs, outcomeOf, replayMs } from './replay';
 import { createSandbox, type LookResult, type Sandbox, type Storage, worldReplaced } from './sandbox';
 import { STATUS_GLYPH, STATUS_HUE } from './theme';
-import { DEFAULT_SPEED, HOP_MS, hopsOf, isSpeed, nextTickMs, outcomeOf, replayMs, type Speed, TICK_MS } from './tokens';
+import { DEFAULT_SPEED, HOP_MS, isSpeed, type Speed, TICK_MS } from './tokens';
 import { createToolTable, toolManifest } from './tools';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -343,7 +344,7 @@ async function main(): Promise<void> {
     );
     const fit = live ? Math.min(1, TICK_MS[speed] / Math.max(1, replayMs(r.hops, speed))) : 1;
     const hop = reduceMotion.matches ? 0 : HOP_MS[speed] * fit;
-    view.setReplay(r, hop);
+    // ponytail: the renderer's token replay went with the items page (PR 4); this page goes in PR 5, so it draws none.
     tickMs = live ? TICK_MS[speed] : nextTickMs(speed, r.hops);
     lastLight = { at: performance.now(), lightAt: r.lightAt, hop };
   }

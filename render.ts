@@ -24,12 +24,10 @@ import queueGlb from './assets/models/queue.glb' with { type: 'file' };
 import serverGlb from './assets/models/server.glb' with { type: 'file' };
 import timerGlb from './assets/models/timer.glb' with { type: 'file' };
 import verdictGlb from './assets/models/verdict.glb' with { type: 'file' };
-import { afterMarkVisible, clampChange, MIN_CHANGE_MS, type Shown } from './channels';
+import { afterMarkVisible, clampChange, type Shown } from './channels';
+import type { ItemDraw, NodeState } from './engine';
 import type { LayoutAuthority, Point } from './layout';
 import { loopsOf, waitHolds } from './marks';
-import { type LinkKind, type Model, THING_CAP } from './model';
-import { type ItemDraw, type NodeState, slotOf } from './present';
-import { DELAY_RULES } from './rules';
 import { FORM_OF, type Form, type Mode, type SimInfo, type StyleState, styleOf } from './style';
 import {
   AFTER_MARK_COLOUR,
@@ -50,7 +48,81 @@ import {
   STATUS_HUE,
   TIMER_TRACK,
 } from './theme';
-import { type Hop, keyColour, type Replay, waitProgress } from './tokens';
+import { keyColour, waitProgress } from './tokens';
+
+// The scene the renderer draws: the world's nodes and links as things and links, with the same ids (items.ts builds it
+// from the world; the layout reads it too). A thing's kind is the form it is drawn as, never the world's meaning.
+export type ThingKind = 'star' | 'service' | 'moment' | 'tension' | 'machine';
+export type Health = 'ok' | 'warn' | 'down';
+export type LinkKind = 'related' | 'causes' | 'flows';
+
+export interface Thing {
+  id: string;
+  kind: ThingKind;
+  /** A timer ('wait') draws its drain arc and loop marks; every other rule is drawn alike. */
+  rule: string;
+  label: string;
+  weight: number; // 0..1
+  health: Health;
+  due: boolean;
+  /** A wait's length in ticks. */
+  delay?: number;
+  /** An end: this thing turning on ends the run. */
+  outcome?: 'win' | 'fail';
+}
+
+export interface Link {
+  id: string;
+  a: string;
+  b: string;
+  kind: LinkKind;
+  /** A NOT cause ends in a bar, not an arrowhead (R7). */
+  clear?: boolean;
+  /** A queued `flows` link's capacity (cardsDom's badges; none on this page). */
+  capacity?: number;
+}
+
+export interface Model {
+  readonly seed: number;
+  readonly things: Thing[];
+  readonly links: Link[];
+  readonly state: { hovered: string | null; selected: string | null };
+  thing(id: string): Thing | undefined;
+  link(id: string): Link | undefined;
+}
+
+export const THING_CAP = 80;
+const MODEL_SEED = 0x51ed270b;
+
+const KIND_OF: Record<Form, ThingKind> = {
+  orb: 'star',
+  cube: 'service',
+  slab: 'moment',
+  spike: 'tension',
+  ring: 'machine',
+};
+
+/** The scene of these things (each with the form it is drawn as) and links. */
+export function createModel(
+  things: readonly (Omit<Thing, 'kind' | 'weight' | 'health' | 'due'> & { form: Form })[],
+  links: Link[],
+): Model {
+  const all: Thing[] = things.map(({ form, ...t }) => ({
+    ...t,
+    kind: KIND_OF[form],
+    weight: 0.5,
+    health: 'ok',
+    due: false,
+  }));
+  return {
+    seed: MODEL_SEED,
+    things: all,
+    links,
+    state: { hovered: null, selected: null },
+    thing: (id) => all.find((t) => t.id === id),
+    link: (id) => links.find((l) => l.id === id),
+  };
+}
 
 const FORMS: readonly Form[] = ['orb', 'cube', 'slab', 'spike', 'ring'];
 const ARC_SEGMENTS = 8;
@@ -63,9 +135,6 @@ const PHONE_PITCH_MAX = (82 * Math.PI) / 180; // frameAll's steepest phone view,
 const PHONE_PITCH_STEP = (2 * Math.PI) / 180;
 const FRAME_PAD = 5; // world units around the box frameAll fits
 const BAR_HALF = 0.9; // half the width of a clear link's bar-end
-const PULSE_MS = 300; // how long a thing swells once after its token arrives
-const PULSE_GROW = 0.25; // how much it swells, at the peak
-const PARK_SHIFT = 2.4; // world units a parked token waits out from its wait's centre
 /** A group's plate (setGroups): world units round each member's arc, its corners' radius and their segments. */
 const PLATE_PAD = 0.9;
 const PLATE_CORNER = 1.2;
@@ -81,7 +150,7 @@ const ORBIT_SPEED = 0.35; // OrbitControls' rotateSpeed on items.html: a 240 px 
 const POLAR_MIN = 0.15; // radians from straight down: the camera never flips over the top
 const POLAR_MAX = (80 * Math.PI) / 180; // nor sinks under the ground plane
 const CHAIN_DIM = 0.3; // the opacity of a mark off a lit why-chain
-const TOKEN_CAP = THING_CAP * 4; // the most tokens one replay can draw
+const TOKEN_CAP = THING_CAP * 4; // the most tokens one frame can draw
 // Toys (theme.ts ICONS): a skinned mark's 3D model, TOY_SIZE world units at its largest (forms are 1.5 to 2.2 wide; a
 // token is 4), standing on the ground (TOY_GROUND under the mark's centre, where a timer's arc lies).
 const TOY_URL: Readonly<Record<string, string>> = {
@@ -159,15 +228,9 @@ export interface SpikeRenderer {
   setWorld(model: Model, layout: LayoutAuthority): void;
   setMode(mode: Mode): void;
   setSim(sim: SimInfo | null): void;
-  /**
-   * Replays one step's causal chain from now: each hop travels its link at its slot, `hopMs` long,
-   * and a thing that rose lights (and pulses once) when its token arrives. `hopMs` 0 draws no tokens
-   * and lights everything at once (max speed, and reduced motion).
-   */
-  setReplay(replay: Replay, hopMs: number): void;
   /** Updates the tick fraction only, so an event token travels between ticks. */
   setFrac(frac: number): void;
-  /** The items-first tokens (world.ts drawItems), drawn in the same Points as the replay's. */
+  /** The items-first tokens (world.ts drawItems), drawn in one Points. */
   setItems(items: readonly ItemDraw[]): void;
   /**
    * The items-first node states (world.ts nodeStates) and wait fills (waitFill). While set, a state's
@@ -700,11 +763,6 @@ export function createSpikeRenderer(
   const progressShown = new Map<string, Shown<number>>();
   // When each id's source last rose, for the after-mark.
   const roseAt = new Map<string, number>();
-  // The current token replay and its timing, plus the hops parked at waits and the pulses' starts.
-  let replay: Replay | null = null;
-  let replayStart = 0;
-  let replayHop = 0;
-  let parked: Hop[] = [];
   // The items-first tokens, set by setItems (items.html only until the cut-over).
   let itemDraws: readonly ItemDraw[] = [];
   let nodeStates: Readonly<Record<string, NodeState>> | null = null;
@@ -722,7 +780,6 @@ export function createSpikeRenderer(
     }
     return size;
   }
-  const pulsedAt = new Map<string, number>();
   // Set by rebuildGround: the next frame repaints every drain arc at the fill last shown.
   let arcsDirty = false;
   const ARC_LIT = new THREE.Color(NEUTRAL_LIT);
@@ -765,7 +822,6 @@ export function createSpikeRenderer(
     for (const id of afterShown.keys()) if (!present.has(id)) afterShown.delete(id);
     for (const id of holdShown.keys()) if (!present.has(id)) holdShown.delete(id);
     for (const id of progressShown.keys()) if (!present.has(id)) progressShown.delete(id);
-    for (const id of pulsedAt.keys()) if (!present.has(id)) pulsedAt.delete(id);
     for (const id of roseAt.keys()) if (!present.has(id)) roseAt.delete(id);
 
     rebuildLinks();
@@ -1084,7 +1140,7 @@ export function createSpikeRenderer(
       const lit = new THREE.Color(NEUTRAL_LIT);
       const ringColour = new THREE.Color(LINK_NEUTRAL);
       for (const t of world.things) {
-        if (!DELAY_RULES.has(t.rule) || quietIds.has(t.id) || foldedIds.has(t.id)) continue;
+        if (t.rule !== 'wait' || quietIds.has(t.id) || foldedIds.has(t.id)) continue;
         const p = lay.position(t.id);
         const size = styleOf(t, state).size;
         const r0 = 1.75 * size + 0.2;
@@ -1186,56 +1242,23 @@ export function createSpikeRenderer(
     }
   }
 
-  function updateFlowParticles(now: number): void {
+  function updateFlowParticles(): void {
     const posAttr = flowGeometry.getAttribute('position') as THREE.BufferAttribute | undefined;
     const colAttr = flowGeometry.getAttribute('color') as THREE.BufferAttribute | undefined;
     if (!posAttr || !colAttr) return;
 
-    // Explore has no tokens; max speed draws none (the after-mark carries the change); reduced
-    // motion lights everything at once. The items-first tokens are drawn either way.
-    const replaying = !(reduceMotion.matches || mode !== 'build' || !sim || replayHop <= 0 || !replay);
-    if (!replaying && itemDraws.length === 0) {
+    // The items-first tokens only: Explore has none.
+    if (itemDraws.length === 0) {
       flowGeometry.setDrawRange(0, 0);
       return;
     }
 
     flowK = 0;
 
-    for (const hop of replaying && replay ? replay.hops : []) {
-      if (flowK >= TOKEN_CAP) break;
-      const t = (now - replayStart - hop.slot * replayHop) / replayHop;
-      if (t < 0) continue;
-      if (t > 1 && !hop.parks) continue;
-      const link = particleById.get(hop.link);
-      if (!link) continue;
-      const u = Math.min(1, t);
-      const p =
-        link.kind === 'flows'
-          ? lerp(link.a, link.b, u, scratchPoint)
-          : quadPoint(link.a, link.control, link.b, u, scratchPoint);
-      // A parked token waits in its wait's drain-arc opening, where neither the mark nor its card
-      // hides it.
-      if (hop.parks && t >= 1) p.x += PARK_SHIFT;
-      putToken(p, keyColour(hop.key), slotOf(hop.key));
-    }
-
-    // Drop the parked hops whose wait shows no progress, then draw the rest at their wait.
-    if (replaying) parked = parked.filter((hop) => (progressShown.get(hop.b)?.value ?? 0) > 0);
-    for (const hop of replaying ? parked : []) {
-      if (flowK >= TOKEN_CAP) break;
-      const link = particleById.get(hop.link);
-      if (!link) continue;
-      const p = lay.position(hop.b);
-      scratchPoint.x = p.x + PARK_SHIFT;
-      scratchPoint.y = p.y;
-      scratchPoint.z = p.z;
-      putToken(scratchPoint, keyColour(hop.key), slotOf(hop.key));
-    }
-
     for (const item of itemDraws) {
       if (flowK >= TOKEN_CAP) break;
       const p = itemPoint(item, scratchPoint);
-      if (p) putToken(p, keyColour(item.key), item.slot);
+      if (p) putToken(p, keyColour(item.slot), item.slot);
     }
 
     slotAttr.needsUpdate = true;
@@ -1260,24 +1283,6 @@ export function createSpikeRenderer(
     flowCol[k * 3] = flowColour.r;
     flowCol[k * 3 + 1] = flowColour.g;
     flowCol[k * 3 + 2] = flowColour.b;
-  }
-
-  /** When a thing's token arrives: the replay's start plus its depth, or the start itself. */
-  function lightTime(id: string): number {
-    if (!replay || reduceMotion.matches || replay.lightAt[id] === undefined) return replayStart;
-    return replayStart + replay.lightAt[id] * replayHop;
-  }
-
-  /** The pulse's scale factor for a thing that just lit: 1 outside a pulse, else one swell. */
-  function pulseScale(id: string, now: number): number {
-    if (!replay || reduceMotion.matches || replayHop <= 0 || replay.lightAt[id] === undefined) return 1;
-    const start = replayStart + replay.lightAt[id] * replayHop;
-    if (now < start) return 1;
-    const last = pulsedAt.get(id);
-    if (last === undefined || start - last >= MIN_CHANGE_MS) pulsedAt.set(id, start);
-    const u = (now - (pulsedAt.get(id) as number)) / PULSE_MS;
-    if (u < 0 || u >= 1) return 1;
-    return 1 + PULSE_GROW * Math.sin(Math.PI * u);
   }
 
   /**
@@ -1376,18 +1381,9 @@ export function createSpikeRenderer(
         const look = styleOf(thing, state);
         const p = lay.position(id);
 
-        // A thing lights when its token arrives; a status hue waits for it too, except pending,
-        // which is shown at once (so ✓ merged appears when its token arrives).
-        const arrived = now >= lightTime(id);
-        const lit = look.lit && arrived;
+        const lit = look.lit;
         const stateHue = nodeStates?.[id] ? NODE_STATE_HUE[nodeStates[id]] : null;
-        const want =
-          stateHue ??
-          (look.status !== null && (look.status === 'pending' || arrived)
-            ? STATUS_HUE[look.status]
-            : lit
-              ? NEUTRAL_LIT
-              : NEUTRAL_UNLIT);
+        const want = stateHue ?? (look.status !== null ? STATUS_HUE[look.status] : lit ? NEUTRAL_LIT : NEUTRAL_UNLIT);
         const shown = clampChange(colourShown.get(id), want, now);
         colourShown.set(id, shown);
         mesh.setColorAt(i, scratchColour.setHex(shown.value));
@@ -1400,7 +1396,7 @@ export function createSpikeRenderer(
           const want = Math.atan2(toFace.x, toFace.z);
           if (Number.isNaN(toy.yaw)) toy.yaw = want;
           toy.yaw += (Math.atan2(Math.sin(want - toy.yaw), Math.cos(want - toy.yaw)) || 0) * turn;
-          const s = toyScale(toy, p) * (lit ? pulseScale(id, now) : 1);
+          const s = toyScale(toy, p);
           toy.root.position.set(p.x, p.y + TOY_GROUND, p.z);
           toy.root.rotation.y = toy.yaw;
           toy.root.scale.setScalar(s);
@@ -1435,7 +1431,7 @@ export function createSpikeRenderer(
 
         scratchPos.set(p.x, p.y, p.z);
         scratchQuat.identity();
-        scratchScale.setScalar(look.size * (lit ? pulseScale(id, now) : 1));
+        scratchScale.setScalar(look.size);
         scratchMatrix.compose(scratchPos, scratchQuat, scratchScale);
         mesh.setMatrixAt(i, scratchMatrix);
 
@@ -1513,7 +1509,7 @@ export function createSpikeRenderer(
     // The screen's right and up, once per frame: every stacked token (and its chip) reads them.
     stackRight.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(STACK_SIDE);
     stackUp.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(STACK_STEP);
-    updateFlowParticles(now);
+    updateFlowParticles();
     controls.update();
     renderer.render(scene, camera);
   }
@@ -1916,10 +1912,7 @@ export function createSpikeRenderer(
       afterShown.clear();
       holdShown.clear();
       progressShown.clear();
-      pulsedAt.clear();
       roseAt.clear();
-      replay = null;
-      parked = [];
       refresh();
     },
     setMode(next) {
@@ -1939,21 +1932,6 @@ export function createSpikeRenderer(
         }
       }
       refreshColours();
-    },
-    setReplay(next, hopMs) {
-      // A parking hop that was waiting stays parked until its wait rises; one whose wait rose is
-      // dropped, because the new replay carries on from it.
-      if (replay) {
-        for (const hop of replay.hops) {
-          if (!hop.parks) continue;
-          if (parked.some((p) => p.link === hop.link && p.key === hop.key)) continue;
-          parked.push(hop);
-        }
-      }
-      parked = parked.filter((hop) => !(hop.b in next.lightAt));
-      replay = next;
-      replayStart = performance.now();
-      replayHop = hopMs;
     },
     setFrac(f) {
       if (sim) sim.frac = f;

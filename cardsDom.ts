@@ -6,13 +6,9 @@
 // card is drawn above it with a small pointer triangle underneath.
 
 import { CARD_PRIORITY, type CardItem, type PlacedCard, placeCards, tierOf } from './cards';
-import { clampChange, type Shown } from './channels';
-import { queueBadge } from './marks';
-import type { Model, Thing } from './model';
-import type { Status } from './present';
-import { queueId } from './sim';
+import type { Model, Thing } from './render';
 import { type Mode, type SimInfo, statusOf } from './style';
-import { STATUS_GLYPH, STATUS_HUE } from './theme';
+import { STATUS_GLYPH, STATUS_HUE, type Status } from './theme';
 
 export type LabelMode = 'all' | 'selected' | 'off';
 
@@ -36,8 +32,6 @@ export const CARD_POOL = 60;
 export const DESKTOP_CAP = 28;
 export const PHONE_CAP = 12;
 export const PHONE_WIDTH = 600;
-/** The most queue badges ever created: one per queued flow link. */
-export const BADGE_POOL = 16;
 /** The size a thing's card is placed with until its node has measured its own content. */
 const DEFAULT_W = 96;
 const DEFAULT_H = 24;
@@ -147,17 +141,6 @@ export function createCardsDom(
   linkLabel.className = 'card-label';
   linkEl.append(linkLabel);
   container.append(linkEl);
-
-  // Queue count badges (Build): `len/capacity`, plus `+n` held at the source, at the link's middle.
-  const badges: HTMLDivElement[] = [];
-  for (let i = 0; i < BADGE_POOL; i++) {
-    const b = document.createElement('div');
-    b.className = 'badge';
-    b.hidden = true;
-    container.append(b);
-    badges.push(b);
-  }
-  const badgeShown = new Map<string, Shown<string>>();
 
   let linkKey = '';
   let linkW = 0;
@@ -335,40 +318,10 @@ export function createCardsDom(
     }
   }
 
-  function updateBadges(input: CardInput): void {
-    const { model, mode, sim, labelMode } = input;
-    let used = 0;
-    const now = performance.now();
-    if (mode === 'build' && sim && labelMode !== 'off') {
-      for (const link of model.links) {
-        if (link.kind !== 'flows' || link.capacity === undefined || used >= BADGE_POOL) continue;
-        const a = input.screenOf(link.a);
-        const b = input.screenOf(link.b);
-        const id = queueId(link);
-        const want = queueBadge(sim.queues[id]?.length ?? 0, link.capacity, sim.held[id]?.length ?? 0);
-        const shown = clampChange(badgeShown.get(link.id), want, now);
-        badgeShown.set(link.id, shown);
-        if (!a || !b) continue;
-        const el = badges[used++];
-        if (el.hidden) el.hidden = false;
-        if (el.textContent !== shown.value) {
-          el.textContent = shown.value;
-          el.setAttribute('aria-label', `queue ${shown.value}`);
-        }
-        el.style.transform = `translate3d(${(a.x + b.x) / 2}px, ${(a.y + b.y) / 2}px, 0) translate(-50%, -50%)`;
-      }
-    }
-    for (let i = used; i < BADGE_POOL; i++) if (!badges[i].hidden) badges[i].hidden = true;
-  }
-
   return {
-    update(input) {
-      update(input);
-      updateBadges(input);
-    },
+    update,
     dispose() {
       for (const n of pool) n.el.remove();
-      for (const b of badges) b.remove();
       linkEl.remove();
     },
   };

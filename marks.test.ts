@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { clampChange, MIN_CHANGE_MS, type Shown } from './channels';
-import { loopsOf, queueBadge, waitHolds } from './marks';
+import { loopsOf, waitHolds } from './marks';
 import { PRESETS, type PresetName } from './presets';
 import { createSandbox } from './sandbox';
 import type { SimGraph } from './sim';
@@ -55,12 +55,6 @@ describe('marks', () => {
     expect(loopsOf(related)).toEqual([]);
   });
 
-  test('queueBadge', () => {
-    expect(queueBadge(0, 1, 0)).toBe('0/1');
-    expect(queueBadge(12, 20, 0)).toBe('12/20');
-    expect(queueBadge(1, 1, 2)).toBe('1/1 +2');
-  });
-
   test('waitHolds reads the carrying, non-clear links into the wait', () => {
     const causes = [{ a: 'n', b: 'r', kind: 'causes' }];
     expect(waitHolds('r', causes, { on: new Set(['n']), rose: new Set() })).toBe(true);
@@ -109,7 +103,7 @@ describe('marks', () => {
     expect(sb.tick()).toBe(10);
     const sim = sb.simInfo();
     const id = `${btn}>${hold}`;
-    expect(queueBadge(sim.queues[id]?.length ?? 0, 1, sim.held[id]?.length ?? 0)).toBe('1/1 +2');
+    expect([sim.queues[id]?.length, sim.held[id]?.length]).toEqual([1, 2]);
     expect([...sim.waiting]).toEqual([btn]);
     const t = sb.buildModel.thing(btn);
     expect(styleOf(t, { selected: null, mode: 'build', sim }).status).toBe('pending');

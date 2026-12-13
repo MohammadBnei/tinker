@@ -3,8 +3,8 @@
 // opacity. Each Look field writes one channel of the table in `channels.ts`.
 
 import type { Channel } from './channels';
-import type { Health, Thing, ThingKind } from './model';
-import type { Status } from './present';
+import type { Health, Thing, ThingKind } from './render';
+import type { Status } from './theme';
 
 export type Form = 'orb' | 'cube' | 'slab' | 'spike' | 'ring';
 export type Mode = 'explore' | 'build';

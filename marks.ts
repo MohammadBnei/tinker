@@ -1,9 +1,13 @@
-// The pure half of the rows PR 8b draws: the loops, the queue badge text and whether a wait holds
-// something. No three.js and no DOM, so it runs under `bun test`; render.ts and cardsDom.ts draw it.
+// The pure half of the rows PR 8b draws: the loops and whether a wait holds
+// something. No three.js and no DOM, so it runs under `bun test`; render.ts draws it.
 
-import { DELAY_RULES } from './rules';
-import type { SimGraph } from './sim';
 import type { SimInfo } from './style';
+
+/** The things and links the loops are read from (the renderer's scene, as ids and kinds). */
+export interface LoopGraph {
+  things: readonly { id: string; rule: string }[];
+  links: readonly { a: string; b: string; kind: string }[];
+}
 
 function carries(kind: string): boolean {
   return kind === 'causes' || kind === 'flows';
@@ -11,11 +15,11 @@ function carries(kind: string): boolean {
 
 /**
  * The loops of a graph: each set of things that reach each other over carrying links (`causes` or
- * `flows`, delayed ones included), with at least one thing whose rule is in `DELAY_RULES`. A thing
+ * `flows`, delayed ones included), with at least one thing whose rule is 'wait'. A thing
  * with a link to itself is a loop of one. Members and loops are in graph order. A clear link carries
  * too: it is a `causes` or `flows` link.
  */
-export function loopsOf(graph: SimGraph): string[][] {
+export function loopsOf(graph: LoopGraph): string[][] {
   const ids = graph.things.map((t) => t.id);
   const out = new Map<string, string[]>(ids.map((id) => [id, []]));
   for (const l of graph.links) {
@@ -42,14 +46,9 @@ export function loopsOf(graph: SimGraph): string[][] {
     if (done.has(id) || !mine.has(id)) continue;
     const loop = ids.filter((o) => mine.has(o) && (reach.get(o) as Set<string>).has(id));
     for (const o of loop) done.add(o);
-    if (loop.some((o) => DELAY_RULES.has(ruleOf.get(o) as never))) loops.push(loop);
+    if (loop.some((o) => ruleOf.get(o) === 'wait')) loops.push(loop);
   }
   return loops;
-}
-
-/** A queue's count badge: `len/capacity`, plus ` +n` when n items are held at the source. */
-export function queueBadge(len: number, capacity: number, held: number): string {
-  return held > 0 ? `${len}/${capacity} +${held}` : `${len}/${capacity}`;
 }
 
 /**

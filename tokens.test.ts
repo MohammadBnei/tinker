@@ -1,23 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { explain, type HistoryGraph } from './history';
 import { PRESETS, type PresetName } from './presets';
+import { hopsOf, nextTickMs, outcomeOf, replayMs } from './replay';
 import { RULE_FNS, type RuleSelf } from './rules';
 import { createState, onIds, type SimState, step } from './sim';
 import { KEY_HUE, TOKEN_COLOUR } from './theme';
-import {
-  DEFAULT_SPEED,
-  HOP_MS,
-  hopsOf,
-  isSpeed,
-  keyColour,
-  nextTickMs,
-  ONE_X_TICK_MS,
-  outcomeOf,
-  replayMs,
-  SPEEDS,
-  TICK_MS,
-  waitProgress,
-} from './tokens';
+import { DEFAULT_SPEED, HOP_MS, isSpeed, keyColour, ONE_X_TICK_MS, SPEEDS, TICK_MS, waitProgress } from './tokens';
 
 /** A preset as the sim and the replay read it: link ids `l0, l1, ...` in preset link order. */
 function graphOf(name: PresetName): HistoryGraph {
@@ -108,11 +96,10 @@ describe('tokens', () => {
     expect(isSpeed('2')).toBe(false);
   });
 
-  test('one colour per issue subject', () => {
-    expect(keyColour('')).toBe(TOKEN_COLOUR);
-    expect(keyColour('fleet-7@1')).toBe(keyColour('fleet-7@2'));
-    expect(keyColour('fleet-7')).toBe(keyColour('fleet-7@3'));
-    expect(Object.values(KEY_HUE)).toContain(keyColour('fleet-7'));
+  test('one colour per identity slot', () => {
+    expect(keyColour(undefined)).toBe(TOKEN_COLOUR);
+    expect(Object.values(KEY_HUE)).toContain(keyColour(0));
+    expect(new Set([0, 1, 2, 3].map(keyColour)).size).toBe(4);
   });
 
   test('wait delay 1 is a one-tick delay', () => {
