@@ -78,7 +78,13 @@ func TestFaults(t *testing.T) {
 }
 
 func TestAppendStrInvalidUTF8(t *testing.T) {
-	if got, want := string(appendStr(nil, "a\xffb\xc3é\x00")), `"a\ufffdb\ufffdé\u0000"`; got != want {
+	if got, want := string(AppendString(nil, "a\xffb\xc3é\x00")), `"a\ufffdb\ufffdé\u0000"`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestAppendStringShortEscapes(t *testing.T) {
+	if got, want := string(AppendString(nil, "\b\f\n\r\t\x01\"\\")), `"\b\f\n\r\t\u0001\"\\"`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }

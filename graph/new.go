@@ -320,9 +320,9 @@ func (g *Graph) MarshalJSON() ([]byte, error) {
 			b = append(b, ',')
 		}
 		b = append(b, "{\"id\":"...)
-		b = appendStr(b, n.ID)
+		b = AppendString(b, n.ID)
 		b = append(b, ",\"kind\":"...)
-		b = appendStr(b, n.Kind)
+		b = AppendString(b, n.Kind)
 		b = appendMap(b, "attrs", n.Attrs)
 		b = append(b, '}')
 	}
@@ -332,14 +332,14 @@ func (g *Graph) MarshalJSON() ([]byte, error) {
 			b = append(b, ',')
 		}
 		b = append(b, "{\"kind\":"...)
-		b = appendStr(b, e.Kind)
+		b = AppendString(b, e.Kind)
 		b = append(b, ",\"a\":"...)
-		b = appendStr(b, e.A)
+		b = AppendString(b, e.A)
 		b = append(b, ",\"b\":"...)
-		b = appendStr(b, e.B)
+		b = AppendString(b, e.B)
 		if e.Trust != "" {
 			b = append(b, ",\"trust\":"...)
-			b = appendStr(b, e.Trust)
+			b = AppendString(b, e.Trust)
 		}
 		b = appendMap(b, "attrs", e.Attrs)
 		if len(e.Evidence) > 0 {
@@ -349,14 +349,14 @@ func (g *Graph) MarshalJSON() ([]byte, error) {
 					b = append(b, ',')
 				}
 				b = append(b, "{\"kind\":"...)
-				b = appendStr(b, ev.Kind)
+				b = AppendString(b, ev.Kind)
 				if ev.Ref != "" {
 					b = append(b, ",\"ref\":"...)
-					b = appendStr(b, ev.Ref)
+					b = AppendString(b, ev.Ref)
 				}
 				if ev.Say != "" {
 					b = append(b, ",\"say\":"...)
-					b = appendStr(b, ev.Say)
+					b = AppendString(b, ev.Say)
 				}
 				b = append(b, '}')
 			}
@@ -370,14 +370,14 @@ func (g *Graph) MarshalJSON() ([]byte, error) {
 
 func appendSchema(b []byte, s Schema) []byte {
 	b = append(b, "{\"name\":"...)
-	b = appendStr(b, s.Name)
+	b = AppendString(b, s.Name)
 	b = append(b, ",\"nodes\":["...)
 	for i, n := range s.Nodes {
 		if i > 0 {
 			b = append(b, ',')
 		}
 		b = append(b, "{\"name\":"...)
-		b = appendStr(b, n.Name)
+		b = AppendString(b, n.Name)
 		if n.Junction {
 			b = append(b, ",\"junction\":true"...)
 		}
@@ -390,7 +390,7 @@ func appendSchema(b []byte, s Schema) []byte {
 			b = append(b, ',')
 		}
 		b = append(b, "{\"name\":"...)
-		b = appendStr(b, e.Name)
+		b = AppendString(b, e.Name)
 		b = appendList(b, "a", e.A, false)
 		b = appendList(b, "b", e.B, false)
 		if e.Symmetric {
@@ -424,7 +424,7 @@ func appendList(b []byte, name string, l []string, omit bool) []byte {
 		if i > 0 {
 			b = append(b, ',')
 		}
-		b = appendStr(b, v)
+		b = AppendString(b, v)
 	}
 	return append(b, ']')
 }
@@ -441,18 +441,18 @@ func appendMap(b []byte, name string, m map[string]string) []byte {
 		if i > 0 {
 			b = append(b, ',')
 		}
-		b = appendStr(b, k)
+		b = AppendString(b, k)
 		b = append(b, ':')
-		b = appendStr(b, m[k])
+		b = AppendString(b, m[k])
 	}
 	return append(b, '}')
 }
 
 const hexDigits = "0123456789abcdef"
 
-// appendStr writes s as a JSON string: quotes, backslashes and control bytes escaped, invalid UTF-8 bytes written as
+// AppendString writes s as JSON.stringify does: quotes, backslashes and control bytes escaped (\b and \f as short escapes), invalid UTF-8 bytes written as
 // the escape for U+FFFD, the rest as is.
-func appendStr(b []byte, s string) []byte {
+func AppendString(b []byte, s string) []byte {
 	b = append(b, '"')
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -465,6 +465,10 @@ func appendStr(b []byte, s string) []byte {
 			b = append(b, '\\', 'r')
 		case c == '\t':
 			b = append(b, '\\', 't')
+		case c == '\b':
+			b = append(b, '\\', 'b')
+		case c == '\f':
+			b = append(b, '\\', 'f')
 		case c < 0x20:
 			b = append(b, '\\', 'u', '0', '0', hexDigits[c>>4], hexDigits[c&15])
 		case c >= utf8.RuneSelf:
