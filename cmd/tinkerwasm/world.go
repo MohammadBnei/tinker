@@ -1,12 +1,13 @@
 // tinkerwasm is the tick core as a TinyGo module (slice 2: a build check and a size report, not yet the bridge).
 // Its one export (main.go, wasm only) runs a small world from Go literals (no encoding/json on this path): it loads
-// it, presses its source and steps, then writes the v5 export, so Load, Step and ExportV5 stay live and the printed
+// it, presses its source and steps, then writes the v5 export and the view, so Load, Step and ExportV5 stay live and the printed
 // size is the core's own. The world lives here, untagged, so go test covers it.
 package main
 
 import (
 	"git.bnei.dev/MohammadBnei/tinker/graph"
 	"git.bnei.dev/MohammadBnei/tinker/tick"
+	"git.bnei.dev/MohammadBnei/tinker/tick/present"
 )
 
 // main never runs: a wasm-unknown module is a reactor.
@@ -34,9 +35,13 @@ func world(ticks int32) int32 {
 		return -1
 	}
 	wishes := []tick.Wish{{Target: "src", Actor: "you"}}
+	var log []tick.Event
 	for i := int32(0); i < ticks; i++ {
-		m, _ = tick.Step(g, m, wishes)
+		var es []tick.Event
+		m, es = tick.Step(g, m, wishes)
+		log = append(log, es...)
 		wishes = nil
 	}
-	return int32(len(tick.ExportV5(g, m)))
+	// the view line rides along, so the size report includes present
+	return int32(len(tick.ExportV5(g, m)) + len(present.AppendView(nil, present.Present(g, m, log, present.Opts{}))))
 }
