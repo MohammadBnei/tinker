@@ -14,9 +14,7 @@ import (
 // codes are Decode's shape faults and Validate's, as sorted code@at strings.
 func codes(b []byte) []string {
 	c, faults := Decode(b)
-	if len(faults) == 0 || c.Name != "" {
-		faults = append(faults, corpus.Validate(c)...)
-	}
+	faults = append(faults, corpus.Validate(c)...)
 	out := []string{}
 	for _, f := range faults {
 		out = append(out, f.Code+"@"+f.At)
