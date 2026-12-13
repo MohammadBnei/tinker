@@ -183,7 +183,7 @@ func appendMem(b []byte, m Marking) []byte {
 	return b
 }
 
-// ExportMarking writes the moving state alone, as the goldens record it: {claims, fell, items, mem, seq, tick}.
+// ExportMarking writes the moving state alone, as the story files read it: {claims, fell, items, mem, seq, tick}.
 func ExportMarking(m Marking) []byte {
 	b := appendClaims(append(make([]byte, 0, 1024), '{'), m)
 	b = appendMem(appendItems(strList(key(b, "fell"), m.Fell), m), m)
@@ -212,7 +212,7 @@ func AppendWish(b []byte, w Wish) []byte {
 	return append(b, '}')
 }
 
-// ExportEvents writes a step's events as the goldens record them: an array of objects with sorted keys, the fields
+// ExportEvents writes a step's events as the story files read them: an array of objects with sorted keys, the fields
 // each type takes (see Event), empty lists written as [].
 func ExportEvents(es []Event) []byte {
 	b := []byte{'['}

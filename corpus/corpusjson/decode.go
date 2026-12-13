@@ -1,4 +1,4 @@
-// Package corpusjson reads a corpus from JSON: the shape check (validate.ts's rule 1) and the typed claims. It uses
+// Package corpusjson reads a corpus from JSON: the shape check (corpus/validate.go's rule 1) and the typed claims. It uses
 // encoding/json, so it sits outside corpus's TinyGo fence, as tick/v5json does.
 package corpusjson
 
@@ -42,7 +42,7 @@ func Decode(b []byte) (corpus.Corpus, []graph.Fault) {
 	return c, faults
 }
 
-// claim types one JSON object, false when it is not a sound claim (validate.ts's shapeOk).
+// claim types one JSON object, false when it is not a sound claim (corpus/validate.go's shape check).
 func claim(m map[string]any) (corpus.Claim, bool) {
 	var c corpus.Claim
 	if m == nil {
@@ -116,7 +116,7 @@ func claim(m map[string]any) (corpus.Claim, bool) {
 	c.Rule, c.Status, c.Evidence = sign("rule"), sign("status"), sign("evidence")
 	c.Key, c.Duration, c.Period, c.Reason = str("key"), str("duration"), str("period"), str("reason")
 	c.Aspects, c.GroupBy, c.Ports = strs("aspects"), strs("groupBy"), strs("ports")
-	if _, isContainer := m["container"]; isContainer { // validate.ts reads members only on a container
+	if _, isContainer := m["container"]; isContainer { // corpus/validate.go reads members only on a container
 		c.Members = strs("members")
 	}
 	c.Clears, c.Loop = flag("clears"), flag("loop")
