@@ -1,5 +1,5 @@
 .world.json
 node_modules/
-dist/
+/dist/
 cmd/site/dist/*
 !cmd/site/dist/.gitkeep
