@@ -1,0 +1,57 @@
+# tinker page on infra-bootstrap's common-app-chart (ADR-0020). Read by ArgoCD
+# through infra-bootstrap gitops/apps/registry.yaml (`valuesPath: [helm/values.yaml]`),
+# which also sets ingress.hostname: tinker.bnei.dev. The image pin lives in
+# helm/image.yaml on the `deploy` branch (ukubi-ci image.yml), layered over this file.
+
+image:
+  repository: registry.bnei.lan:5000/tinker
+  # Placeholder that fails loudly; the deploy branch's pin overrides it.
+  tag: "unreleased"
+
+service:
+  port: 8080
+
+# Public page: no forwardAuth. The chart's baseline (origin lock, rate limit,
+# headers) stays on. CSP is set by nginx (nginx.conf). Traefik overwrites the
+# backend's Referrer-Policy, so it is set here to match nginx's.
+ingress:
+  baseline:
+    headers:
+      referrerPolicy: no-referrer
+
+# nginx-unprivileged runs as 101 and needs a writable /tmp (pid, temp paths).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 101
+  fsGroup: 101
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+extraVolumes:
+  - name: tmp
+    emptyDir:
+      sizeLimit: 16Mi
+extraVolumeMounts:
+  - name: tmp
+    mountPath: /tmp
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    memory: 64Mi
+
+# nginx has no /healthz; the page itself is the readiness check.
+readinessProbe:
+  enabled: true
+  path: /
+
+dataLifecycle:
+  pii: none
+  backup: none

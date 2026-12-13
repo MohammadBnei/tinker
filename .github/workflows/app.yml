@@ -1,0 +1,49 @@
+# Cut a release (ukubi-ci release.yml: an annotated vX.Y.Z tag on the triggering
+# commit), then call ukubi-ci image.yml: it builds the page image from that tag on
+# the build-runner LXC with the version as a build arg, pushes it to the in-cluster
+# Zot registry, and pins <sha>@<digest> in helm/image.yaml on the `deploy` branch,
+# which ArgoCD layers over helm/values.yaml. main re-runs ci.yml first, so a red
+# check cuts no tag and builds no image. No job here runs on a pull_request:
+# the build job is root on the build LXC. image.yml reads the registry password
+# itself over Forgejo OIDC; the bump pushes with the job token, which never
+# triggers another run.
+name: app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'helm/**'
+
+# Forgejo honours only workflow-level concurrency: a main run queues, so a
+# build whose release tag is pushed is never cut.
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    uses: MohammadBnei/ukubi-ci/.github/workflows/release.yml@3a8faf8abd7a15c9ca106abd384d5060d18c61bb # v0.19.0
+    permissions:
+      contents: write # release.yml pushes the release tag
+
+  image:
+    needs: release
+    uses: MohammadBnei/ukubi-ci/.github/workflows/image.yml@3a8faf8abd7a15c9ca106abd384d5060d18c61bb # v0.19.0
+    with:
+      runs-on: '["ukubi-build"]'
+      image: tinker
+      ref: ${{ needs.release.outputs.tag }}
+      # The pin file on the deploy branch (created by the first run), not main's values.
+      values-file: helm/image.yaml
+      version: ${{ needs.release.outputs.version }}
+      version-arg: true
+      cancel-in-progress: false
+    permissions:
+      contents: write # the deploy job pushes the bump
+      id-token: write # the Infisical OIDC login

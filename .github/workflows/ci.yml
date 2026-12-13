@@ -1,12 +1,12 @@
-# Plain checks for a public repo: typecheck, lint, tests and the page build.
-# Runs on the public `ubuntu-latest` label (GitHub hosted, or any Forgejo
-# runner that offers it). Forgejo reads .github/workflows when it has no
-# .forgejo/workflows.
+# Plain checks: typecheck, lint, tests and the page build. Runs on the Talos
+# runner pods (`k8s-ubuntu-latest`, ukubi ADR-0089): pull_request jobs never
+# touch the build LXCs. app.yml calls this (workflow_call) on main, so there is
+# no push trigger here: the checks run once per main push. Forgejo reads
+# .github/workflows when it has no .forgejo/workflows.
 name: ci
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: k8s-ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -29,14 +29,14 @@ jobs:
       - run: bun run lint
       - run: bun test
       - run: bun run build
-      - name: the page stays under 1,000,000 bytes (items.html and its js, as one ConfigMap holds them)
+      - name: the page stays under 1,000,000 bytes (items.html and its js: a page budget)
         run: |
           size=$(cat dist/*.html dist/*.js | wc -c)
           echo "page bytes: $size"
           test "$size" -le 1000000
 
   go:
-    runs-on: ubuntu-latest
+    runs-on: k8s-ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -55,7 +55,7 @@ jobs:
   # over budget. Pinned as ukubi-game's dev/wasm/build.sh pins it: TinyGo 0.44.0 on Go 1.27.4 (TinyGo compiles against its GOROOT's standard
   # library, so the Go patch is part of the bytes) and binaryen 133 for wasm-opt, both by sha256.
   tinygo:
-    runs-on: ubuntu-latest
+    runs-on: k8s-ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
