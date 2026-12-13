@@ -7,6 +7,10 @@ func TestKeyOrdersSymmetricEnds(t *testing.T) {
 	if a, b := s.Key("like", "b", "a"), s.Key("like", "a", "b"); a != b || a != "like|a|b" {
 		t.Fatalf("symmetric key: %q %q", a, b)
 	}
+	c := Schema{Edges: []EdgeKind{{Name: "r|x"}, {Name: "r"}}}
+	if c.Key("r|x", "y", "z") == c.Key("r", "x|y", "z") {
+		t.Fatal("keys collide across a | in a kind or an id")
+	}
 	if k := s.Key("to", "b", "a"); k != "to|b|a" {
 		t.Fatalf("directed key kept its order: %q", k)
 	}

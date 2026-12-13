@@ -3,7 +3,10 @@
 // README glossary. No floats, no map iteration on any output path, no syscall/js (TinyGo and native hosts alike).
 package graph
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Trust values: the certainty axis, drawn as a mark and never as a hue.
 const (
@@ -91,8 +94,13 @@ func (s Schema) Key(kind, a, b string) string {
 	if k, ok := s.EdgeKind(kind); ok && k.Symmetric && b < a {
 		a, b = b, a
 	}
-	return kind + "|" + a + "|" + b
+	return esc(kind) + "|" + esc(a) + "|" + esc(b)
 }
+
+// keyEsc makes Key injective: "\\" and "|" are escaped, so a bare "|" only ever separates.
+var keyEsc = strings.NewReplacer(`\`, `\\`, `|`, `\|`)
+
+func esc(s string) string { return keyEsc.Replace(s) }
 
 // Fault codes: exported, stable, and the only codes graph.New and Schema.Check report.
 const (
@@ -113,9 +121,9 @@ const (
 // Fault is one thing wrong with a schema or a graph: its code, where (a node id, an edge key or a kind name), and a
 // plain line. New and Check return every fault, joined with errors.Join, in a fixed order.
 type Fault struct {
-	Code string
-	At   string
-	Say  string
+	Code string `json:"code"`
+	At   string `json:"at"`
+	Say  string `json:"say"`
 }
 
 func (f *Fault) Error() string { return f.Code + " at " + f.At + ": " + f.Say }
