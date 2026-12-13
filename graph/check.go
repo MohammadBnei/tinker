@@ -1,8 +1,9 @@
 package graph
 
 import (
+	"cmp"
 	"errors"
-	"sort"
+	"slices"
 )
 
 // Check reports every fault in the schema itself, as *Fault values with CodeSchema joined by errors.Join, sorted by
@@ -76,11 +77,11 @@ func (s Schema) Check() error {
 		ev[e] = true
 	}
 
-	sort.SliceStable(fs, func(i, j int) bool {
-		if fs[i].At != fs[j].At {
-			return fs[i].At < fs[j].At
+	slices.SortStableFunc(fs, func(x, y *Fault) int {
+		if c := cmp.Compare(x.At, y.At); c != 0 {
+			return c
 		}
-		return fs[i].Say < fs[j].Say
+		return cmp.Compare(x.Say, y.Say)
 	})
 	errs := make([]error, len(fs))
 	for i, f := range fs {

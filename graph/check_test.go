@@ -3,7 +3,6 @@ package graph
 import (
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -89,12 +88,16 @@ func TestCheckOrderStable(t *testing.T) {
 			t.Fatalf("order changed:\n%s\nvs\n%s", first, got)
 		}
 	}
-	var prev string
-	for _, f := range faults(t, s.Check()) {
-		at := strings.TrimPrefix(f, "schema@")
-		if at < prev {
-			t.Fatalf("not sorted by At: %q after %q", at, prev)
+	var joined interface{ Unwrap() []error }
+	if !errors.As(s.Check(), &joined) {
+		t.Fatal("Check did not join its faults")
+	}
+	var prev *Fault
+	for _, e := range joined.Unwrap() {
+		f := e.(*Fault)
+		if prev != nil && (f.At < prev.At || (f.At == prev.At && f.Say < prev.Say)) {
+			t.Fatalf("not sorted by At then Say: %v after %v", f, prev)
 		}
-		prev = at
+		prev = f
 	}
 }
