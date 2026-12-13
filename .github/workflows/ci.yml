@@ -46,3 +46,37 @@ jobs:
       - run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
       - run: go test ./...
+
+  # The tick core under TinyGo (slice 2: a build check and a size report; the byte budget comes in slice 4). Pinned as
+  # ukubi-game's dev/wasm/build.sh pins it: TinyGo 0.44.0 on Go 1.27.4 (TinyGo compiles against its GOROOT's standard
+  # library, so the Go patch is part of the bytes) and binaryen 133 for wasm-opt, both by sha256. Fails only on a build error.
+  tinygo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # ponytail: tag pin, as setup-bun above.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - name: install TinyGo 0.44.0 and binaryen 133
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.linux-amd64.tar.gz
+          curl -sSfLO https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz
+          echo "ed0f45543a49ff2a99120a5a1b8814a0750e1fda1a66f8e2a0a172576134aaf9  tinygo0.44.0.linux-amd64.tar.gz" | sha256sum -c -
+          echo "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489  binaryen-version_133-x86_64-linux.tar.gz" | sha256sum -c -
+          tar xzf tinygo0.44.0.linux-amd64.tar.gz
+          tar xzf binaryen-version_133-x86_64-linux.tar.gz
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+          echo "WASMOPT=$RUNNER_TEMP/binaryen-version_133/bin/wasm-opt" >> "$GITHUB_ENV"
+      - name: build cmd/tinkerwasm
+        run: tinygo build -target=wasm-unknown -opt=s -gc=precise -panic-unwind=explicit -no-debug -trimpath -o "$RUNNER_TEMP/tinkerwasm.wasm" ./cmd/tinkerwasm
+      - name: size
+        run: |
+          size=$(wc -c < "$RUNNER_TEMP/tinkerwasm.wasm")
+          echo "tinkerwasm.wasm: $size bytes"
+          echo "tinkerwasm.wasm: $size bytes" >> "$GITHUB_STEP_SUMMARY"
