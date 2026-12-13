@@ -1,0 +1,1724 @@
+[
+  {
+    "name": "not an object",
+    "input": null,
+    "codes": ["shape@"]
+  },
+  {
+    "name": "empty claims",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": []
+    },
+    "codes": ["shape@"]
+  },
+  {
+    "name": "valid",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "aspects": ["event"]
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "two tags",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "x",
+          "form": "Thing",
+          "link": "cause",
+          "label": "x",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["shape@x"]
+  },
+  {
+    "name": "no say",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "x",
+          "form": "Thing",
+          "label": "x"
+        }
+      ]
+    },
+    "codes": ["shape@x"]
+  },
+  {
+    "name": "unknown field",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "colour": "red"
+        }
+      ]
+    },
+    "codes": ["unknown-field@a"]
+  },
+  {
+    "name": "unknown form",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "x",
+          "form": "Gate",
+          "label": "x",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["unknown-sign@x"]
+  },
+  {
+    "name": "unknown link",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "signal",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["unknown-sign@l"]
+  },
+  {
+    "name": "unknown rule",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s",
+          "rule": "toggle"
+        }
+      ]
+    },
+    "codes": ["unknown-sign@b"]
+  },
+  {
+    "name": "unknown status",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "status": "green"
+        }
+      ]
+    },
+    "codes": ["unknown-sign@a"]
+  },
+  {
+    "name": "unknown evidence",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "evidence": "guess"
+        }
+      ]
+    },
+    "codes": ["unknown-sign@a"]
+  },
+  {
+    "name": "unknown aspect",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "aspects": ["mood"]
+        }
+      ]
+    },
+    "codes": ["unknown-sign@a"]
+  },
+  {
+    "name": "duplicate id",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["duplicate-id@a"]
+  },
+  {
+    "name": "link to nothing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "nope",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["unknown-ref@l"]
+  },
+  {
+    "name": "member is nothing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "z",
+          "container": "Zone",
+          "label": "z",
+          "members": ["nope"],
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["unknown-ref@z"]
+  },
+  {
+    "name": "port not a member",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["a"],
+          "say": "s",
+          "ports": ["b"]
+        }
+      ]
+    },
+    "codes": ["unknown-ref@k"]
+  },
+  {
+    "name": "self link",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["self-link@l"]
+  },
+  {
+    "name": "cause into a stateless Thing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["cause-target@l"]
+  },
+  {
+    "name": "cause into a Store",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Store",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["cause-target@l"]
+  },
+  {
+    "name": "flow into a Store",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Store",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "flow",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "clears into a When",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "clears": true
+        }
+      ]
+    },
+    "codes": ["cause-target@l"]
+  },
+  {
+    "name": "held, never cleared",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s",
+          "aspects": ["state"]
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["held-needs-clear@b"]
+  },
+  {
+    "name": "held and cleared",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "c",
+          "form": "When",
+          "label": "c",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s",
+          "aspects": ["state"]
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "m",
+          "link": "cause",
+          "from": "c",
+          "to": "b",
+          "say": "s",
+          "clears": true
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "wish to a When",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "wish",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["wish-target@l"]
+  },
+  {
+    "name": "pending wish",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "wish",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "status": "pending"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "status on a cause",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "status": "ok"
+        }
+      ]
+    },
+    "codes": ["link-hue@l"]
+  },
+  {
+    "name": "expired Thing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "status": "expired"
+        }
+      ]
+    },
+    "codes": ["expired-not-wish@a"]
+  },
+  {
+    "name": "expired wish",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "wish",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "status": "expired"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "Zone with status",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "z",
+          "container": "Zone",
+          "label": "z",
+          "members": ["a"],
+          "say": "s",
+          "status": "ok"
+        }
+      ]
+    },
+    "codes": ["bad-param@z"]
+  },
+  {
+    "name": "rule on a Thing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "rule": "latch"
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "key on a When",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s",
+          "key": "sha"
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "groupBy without key",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Store",
+          "label": "a",
+          "say": "s",
+          "groupBy": ["x"]
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "groupBy on a Thing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "key": "k",
+          "groupBy": ["x"]
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "duration on a relay",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s",
+          "rule": "relay",
+          "duration": "3 s"
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "period on a relay",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s",
+          "rule": "relay",
+          "period": "3 s"
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "period on a clock",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s",
+          "rule": "clock",
+          "period": "3 min"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "loop without period",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s",
+          "rule": "wait"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["a"],
+          "say": "s",
+          "loop": true
+        }
+      ]
+    },
+    "codes": ["bad-param@k"]
+  },
+  {
+    "name": "period without loop",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["a"],
+          "say": "s",
+          "period": "3 s"
+        }
+      ]
+    },
+    "codes": ["bad-param@k"]
+  },
+  {
+    "name": "reason without state",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "reason": "X"
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
+    "name": "capacity on a cause",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "capacity": 3
+        }
+      ]
+    },
+    "codes": ["bad-param@l"]
+  },
+  {
+    "name": "capacity 0",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Store",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "flow",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "capacity": 0
+        }
+      ]
+    },
+    "codes": ["bad-param@l"]
+  },
+  {
+    "name": "clears on a flow",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s",
+          "aspects": ["state"]
+        },
+        {
+          "id": "l",
+          "link": "flow",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "clears": true
+        },
+        {
+          "id": "m",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "clears": true
+        }
+      ]
+    },
+    "codes": ["bad-param@l"]
+  },
+  {
+    "name": "ports on a Zone",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "z",
+          "container": "Zone",
+          "label": "z",
+          "members": ["a"],
+          "say": "s",
+          "ports": ["a"]
+        }
+      ]
+    },
+    "codes": ["bad-param@z"]
+  },
+  {
+    "name": "two Blocks",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "k1",
+          "container": "Block",
+          "label": "k1",
+          "members": ["a"],
+          "say": "s"
+        },
+        {
+          "id": "k2",
+          "container": "Block",
+          "label": "k2",
+          "members": ["a"],
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["two-parents@a"]
+  },
+  {
+    "name": "a Block in a Zone",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["a"],
+          "say": "s"
+        },
+        {
+          "id": "z",
+          "container": "Zone",
+          "label": "z",
+          "members": ["k"],
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "link into a Block, no port",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["b"],
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["block-port@l"]
+  },
+  {
+    "name": "link into a port",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["b"],
+          "say": "s",
+          "ports": ["b"]
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "nested, outer has no port",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "inner",
+          "container": "Block",
+          "label": "inner",
+          "members": ["b"],
+          "say": "s",
+          "ports": ["b"]
+        },
+        {
+          "id": "outer",
+          "container": "Block",
+          "label": "outer",
+          "members": ["inner"],
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["block-port@l"]
+  },
+  {
+    "name": "nesting depth 2",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "k1",
+          "container": "Block",
+          "label": "k1",
+          "members": ["a"],
+          "say": "s"
+        },
+        {
+          "id": "k2",
+          "container": "Block",
+          "label": "k2",
+          "members": ["k1"],
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "nesting depth 3",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "k1",
+          "container": "Block",
+          "label": "k1",
+          "members": ["a"],
+          "say": "s"
+        },
+        {
+          "id": "k2",
+          "container": "Block",
+          "label": "k2",
+          "members": ["k1"],
+          "say": "s"
+        },
+        {
+          "id": "k3",
+          "container": "Block",
+          "label": "k3",
+          "members": ["k2"],
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["nesting@k1"]
+  },
+  {
+    "name": "cause cycle",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l1",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "l2",
+          "link": "cause",
+          "from": "b",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["cycle-without-wait@a"]
+  },
+  {
+    "name": "cycle through a Wait",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "w",
+          "form": "When",
+          "label": "w",
+          "say": "s",
+          "rule": "wait"
+        },
+        {
+          "id": "l1",
+          "link": "cause",
+          "from": "a",
+          "to": "w",
+          "say": "s"
+        },
+        {
+          "id": "l2",
+          "link": "cause",
+          "from": "w",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "flow and cause cycle",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l1",
+          "link": "flow",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "l2",
+          "link": "cause",
+          "from": "b",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["cycle-without-wait@a"]
+  },
+  {
+    "name": "cycle closed by a wish",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s",
+          "aspects": ["event"]
+        },
+        {
+          "id": "l1",
+          "link": "wish",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "l2",
+          "link": "cause",
+          "from": "b",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "related both ways",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Thing",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l1",
+          "link": "related",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "l2",
+          "link": "related",
+          "from": "b",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": []
+  },
+  {
+    "name": "figure eight, one loop without a Wait",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "c",
+          "form": "When",
+          "label": "c",
+          "say": "s"
+        },
+        {
+          "id": "w",
+          "form": "When",
+          "label": "w",
+          "say": "s",
+          "rule": "wait"
+        },
+        {
+          "id": "l1",
+          "link": "cause",
+          "from": "a",
+          "to": "w",
+          "say": "s"
+        },
+        {
+          "id": "l2",
+          "link": "cause",
+          "from": "w",
+          "to": "a",
+          "say": "s"
+        },
+        {
+          "id": "l3",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "l4",
+          "link": "cause",
+          "from": "b",
+          "to": "c",
+          "say": "s"
+        },
+        {
+          "id": "l5",
+          "link": "cause",
+          "from": "c",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["cycle-without-wait@a"]
+  },
+  {
+    "name": "link from a Zone",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "z",
+          "container": "Zone",
+          "label": "z",
+          "members": ["a"],
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "z",
+          "to": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["unknown-ref@l"]
+  },
+  {
+    "name": "wish into a Block",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "k",
+          "container": "Block",
+          "label": "k",
+          "members": ["b"],
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "wish",
+          "from": "a",
+          "to": "k",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["unknown-ref@l"]
+  },
+  {
+    "name": "member listed twice",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "z",
+          "container": "Zone",
+          "label": "z",
+          "members": ["a", "a"],
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["two-parents@a"]
+  },
+  {
+    "name": "link id equals an element id",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "a",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["duplicate-id@a"]
+  },
+  {
+    "name": "two links with one id",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "When",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "cause",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "related",
+          "from": "a",
+          "to": "b",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["duplicate-id@l"]
+  },
+  {
+    "name": "capacity a string",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Store",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "flow",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "capacity": "3"
+        }
+      ]
+    },
+    "codes": ["bad-param@l"]
+  },
+  {
+    "name": "capacity 2.5",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "b",
+          "form": "Store",
+          "label": "b",
+          "say": "s"
+        },
+        {
+          "id": "l",
+          "link": "flow",
+          "from": "a",
+          "to": "b",
+          "say": "s",
+          "capacity": 2.5
+        }
+      ]
+    },
+    "codes": ["bad-param@l"]
+  },
+  {
+    "name": "id used three times",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "a",
+          "form": "When",
+          "label": "a",
+          "say": "s"
+        },
+        {
+          "id": "a",
+          "form": "Store",
+          "label": "a",
+          "say": "s"
+        }
+      ]
+    },
+    "codes": ["duplicate-id@a"]
+  }
+]
