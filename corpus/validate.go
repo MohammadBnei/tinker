@@ -3,6 +3,7 @@ package corpus
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"git.bnei.dev/MohammadBnei/tinker/graph"
 )
@@ -80,8 +81,8 @@ func (c Claim) isWait() bool { return c.Form == "When" && c.Rule == "wait" }
 
 // Validate returns every way the corpus breaks the v0 language, sorted by code, then at. Claims must be shape-sound: the decoder reports the others as
 // shape faults and drops them. Go is no stricter than validate.ts: the codes, and the ids they sit at,
-// are the same for every input. Two things graph.New refuses that this accepts: a repeated link between the same ends
-// (dup-edge) and a Block cycle.
+// are the same for every input. One thing graph.New refuses that this accepts: a repeated link between the same ends
+// (dup-edge). Sorting is by byte order, which equals validate.ts's UTF-16 order for BMP ids.
 func Validate(c Corpus) []graph.Fault {
 	var out []graph.Fault
 	push := func(code, at, say string) { out = append(out, graph.Fault{Code: code, At: at, Say: say}) }
@@ -428,7 +429,7 @@ func Validate(c Corpus) []graph.Fault {
 			continue
 		}
 		slices.Sort(comp)
-		push(CodeCycleNoWait, comp[0], "the loop "+join(comp)+" does not pass through a Wait")
+		push(CodeCycleNoWait, comp[0], "the loop "+strings.Join(comp, ", ")+" does not pass through a Wait")
 	}
 
 	slices.SortStableFunc(out, func(x, y graph.Fault) int {
@@ -438,17 +439,6 @@ func Validate(c Corpus) []graph.Fault {
 		return cmp.Compare(x.At, y.At)
 	})
 	return out
-}
-
-func join(ids []string) string {
-	s := ""
-	for i, id := range ids {
-		if i > 0 {
-			s += ", "
-		}
-		s += id
-	}
-	return s
 }
 
 // components are the strongly connected components of a directed graph, each a list of node ids.
@@ -495,7 +485,8 @@ func components(nodes []string, adj map[string][]string) [][]string {
 	return out
 }
 
-// SignsOf are the sign names the corpus uses, in Signs order, without repeats.
+// SignsOf are the sign names the corpus uses, in Signs order, without repeats. It runs over decoded claims, so it differs
+// from validate.ts only on corpora with shape faults.
 func SignsOf(c Corpus) []string {
 	used := map[string]bool{}
 	for _, cl := range c.Claims {
