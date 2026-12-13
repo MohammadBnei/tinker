@@ -2,6 +2,7 @@ package tick_test
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"testing"
 
@@ -134,8 +135,8 @@ func TestRemoveRefusals(t *testing.T) {
 	e := ln(tick.EdgeFlow, "p", "q")
 	e.Attrs[tick.AttrWhen] = "s"
 	w.link(e)
-	if _, _, err := tick.Remove(w.g, w.m, "s"); err == nil {
-		t.Fatal("removing a node a when term names must be refused")
+	if _, _, err := tick.Remove(w.g, w.m, "s"); !faultCodes(err)[tick.CodeWhen] {
+		t.Fatalf("removing a node a when term names must be refused with a when fault, got %v", err)
 	}
 	if _, _, err := tick.Remove(w.g, w.m, "src"); err != nil {
 		t.Fatalf("a free node goes: %v", err)
@@ -145,19 +146,39 @@ func TestRemoveRefusals(t *testing.T) {
 	if len(cm.Items) == 0 {
 		t.Fatal("cluster starts with items")
 	}
-	if _, _, err := tick.Remove(cg, cm, cm.Items[0].At); err == nil {
-		t.Fatal("removing a node that holds an item must be refused")
+	if _, _, err := tick.Remove(cg, cm, cm.Items[0].At); !faultCodes(err)[tick.CodeItem] {
+		t.Fatalf("removing a node that holds an item must be refused with an item fault, got %v", err)
 	}
+}
+
+// faultCodes is every graph.Fault code in err, joined or not.
+func faultCodes(err error) map[string]bool {
+	out := map[string]bool{}
+	var walk func(error)
+	walk = func(e error) {
+		if j, ok := e.(interface{ Unwrap() []error }); ok {
+			for _, x := range j.Unwrap() {
+				walk(x)
+			}
+			return
+		}
+		var f *graph.Fault
+		if errors.As(e, &f) {
+			out[f.Code] = true
+		}
+	}
+	walk(err)
+	return out
 }
 
 func TestEditRefusedWithFaults(t *testing.T) {
 	g, m, _ := preset(t, "one-item")
 	bad := nd("a", tick.KindThing, "a", "-3", tick.AttrOutcome, "draw")
-	if g2, _, err := tick.Place(g, m, bad); err == nil || g2 != nil {
-		t.Fatalf("an invalid node must be refused, got %v", err)
+	if g2, _, err := tick.Place(g, m, bad); g2 != nil || !faultCodes(err)[tick.CodeOutcome] {
+		t.Fatalf("an invalid node must be refused with an outcome fault, got %v", err)
 	}
-	if _, _, err := tick.Link(g, m, ln(tick.EdgeFlow, "a", "ghost")); err == nil {
-		t.Fatal("a link to nowhere must be refused")
+	if _, _, err := tick.Link(g, m, ln(tick.EdgeFlow, "a", "ghost")); !faultCodes(err)[graph.CodeUnknownRef] {
+		t.Fatalf("a link to nowhere must be refused with unknown-ref, got %v", err)
 	}
 }
 
@@ -176,7 +197,54 @@ func TestResetCluster(t *testing.T) {
 	if bytes.Equal(tick.ExportV5(g, cur), want) {
 		t.Fatal("stepping changed nothing; the test proves nothing")
 	}
-	if got := tick.ExportV5(g, tick.Reset(g, cur, seed)); !bytes.Equal(got, want) {
+	reset, err := tick.Reset(g, cur, seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tick.ExportV5(g, reset); !bytes.Equal(got, want) {
 		t.Fatalf("Reset differs from the preset:\n%s\n%s", got, want)
+	}
+}
+
+// Reset goes through Load: a seed item at a node an edit removed after the items moved is refused.
+func TestResetRefusesRemovedSeedNode(t *testing.T) {
+	w := empty(t)
+	w.place(nd("src", tick.KindSource, "src", "0"))
+	w.place(nd("a", tick.KindThing, "a", "1"))
+	w.place(nd("b", tick.KindThing, "b", "2"))
+	w.link(ln(tick.EdgeFlow, "src", "a"))
+	w.link(ln(tick.EdgeFlow, "a", "b"))
+	seed := []tick.Item{{Subject: "x", Version: 1, At: "b", Since: 0, From: "src"}}
+	w.m.Items = []tick.Item{{Subject: "x", Version: 1, At: "a", Since: 0, From: "src"}} // moved off b
+	w.remove("b")
+	if _, err := tick.Reset(w.g, w.m, seed); !faultCodes(err)[tick.CodeItem] {
+		t.Fatalf("want an item fault, got %v", err)
+	}
+}
+
+// Link replacing an edge keeps its place in the declared order.
+func TestLinkReplaceKeepsOrd(t *testing.T) {
+	g, m, _ := preset(t, "one-item")
+	old := ln(tick.EdgeFlow, "a", "b")
+	var ord string
+	for _, e := range g.Edges() {
+		if e.Kind == old.Kind && e.A == old.A && e.B == old.B {
+			ord = e.Attrs[tick.AttrOrd]
+		}
+	}
+	bumped := ln(tick.EdgeFlow, "a", "b")
+	bumped.Attrs[tick.AttrBump] = "true"
+	bumped.Attrs[tick.AttrOrd] = "99" // whatever the caller carries
+	g2, _, err := tick.Link(g, m, bumped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g2.Edges()) != len(g.Edges()) {
+		t.Fatalf("replace changed the edge count: %d to %d", len(g.Edges()), len(g2.Edges()))
+	}
+	for _, e := range g2.Edges() {
+		if e.A == "a" && e.B == "b" && (e.Attrs[tick.AttrOrd] != ord || e.Attrs[tick.AttrBump] != "true") {
+			t.Fatalf("replaced edge: %v, want ord %s and bump", e.Attrs, ord)
+		}
 	}
 }

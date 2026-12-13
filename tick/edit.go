@@ -87,12 +87,14 @@ func Remove(g *graph.Graph, m Marking, id string) (*graph.Graph, Marking, error)
 }
 
 // Reset is the world's starting marking: tick 0, seq 0, the baseline claims and the seed items (the world's tick-0
-// items, which the host keeps from Load: cluster starts with its five pods). TickSeconds is kept.
-func Reset(g *graph.Graph, m Marking, seed []Item) Marking {
-	return Marking{
+// items, which the host keeps from Load: cluster starts with its five pods). TickSeconds is kept. The result goes
+// through Load like every edit, so a seed item at a node an edit has since removed is refused.
+func Reset(g *graph.Graph, m Marking, seed []Item) (Marking, error) {
+	_, r, err := Load(g.Nodes(), g.Edges(), Marking{
 		TickSeconds: m.TickSeconds,
 		Items:       slices.Clone(seed),
 		Claims:      Index(g).Baseline(),
 		Mem:         map[string]int{},
-	}
+	})
+	return r, err
 }
