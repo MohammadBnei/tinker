@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import wasmUrl from './assets/tinker.wasm' with { type: 'file' };
 import { type Engine, engineFrom, wire } from './engine';
-import type { WorldShape } from './world';
+import { LADDER } from './ladder';
+import type { WorldEvent, WorldShape } from './world';
 
 const dir = join(import.meta.dir, 'presets');
 const bytes = await Bun.file(wasmUrl).arrayBuffer();
@@ -70,4 +71,29 @@ describe('the wasm bridge', () => {
     expect([...wire('é')]).toEqual([4, 2, 0, 0, 0, 0xc3, 0xa9]);
     expect([...wire({ a: 1 })].slice(0, 10)).toEqual([6, 1, 0, 0, 0, 1, 0, 0, 0, 97]);
   });
+});
+
+describe('the ladder through the engine', () => {
+  const sdir = join(import.meta.dir, 'scenarios', 'ladder');
+  const stories = readdirSync(sdir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(join(sdir, f), 'utf8')));
+  for (const s of LADDER) {
+    test(`${s.id} fails at the start and passes at the end`, () => {
+      const story = stories.find((x) => x.preset === s.id);
+      expect(story).toBeDefined();
+      const e = engineFrom(bytes);
+      let world = e.load(s.world);
+      const log: WorldEvent[] = [];
+      expect(s.check(world, [])).toBe(false);
+      for (let t = 0; t < story.ticks; t++) {
+        const presses = story.presses
+          .filter((p: { at: number }) => p.at === t)
+          .map(({ at: _at, ...w }: { at: number }) => w);
+        log.push(...e.step(presses));
+        world = e.world();
+      }
+      expect(s.check(world, log)).toBe(true);
+    });
+  }
 });
