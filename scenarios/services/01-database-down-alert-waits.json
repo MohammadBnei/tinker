@@ -1,5 +1,5 @@
 {
-  "row": "Database down at 1: auth, then the fleet fall hop by hop; AuthDown fires after 30 s held, waits out group_wait, then waits at sent for the fleet; Pigsty back at 14: resolved",
+  "row": "Database down at 1: auth, then the fleet fall hop by hop; AuthDown fires after 30 s held, waits out group_wait, then waits at sent for the fleet; database back at 14: resolved",
   "preset": "services",
   "ticks": 23,
   "presses": [
