@@ -7,6 +7,7 @@ package main
 
 import (
 	"errors"
+	"math"
 	"slices"
 
 	"git.bnei.dev/MohammadBnei/tinker/graph"
@@ -202,6 +203,9 @@ func (b *bridge) why() ([]byte, error) {
 		t, err := field[float64](o, "tick")
 		if err != nil {
 			return nil, err
+		}
+		if t != math.Trunc(t) || t < 0 || t > 1<<31 {
+			return nil, errors.New("tick: want an integer from 0 to 2^31")
 		}
 		e.Tick = int(t)
 	}
