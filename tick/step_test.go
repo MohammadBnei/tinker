@@ -237,6 +237,41 @@ func TestBlockers(t *testing.T) {
 	if got := w.Blockers(mv, mv.Items[0]); len(got) != 0 {
 		t.Errorf("in transit: %v", got)
 	}
+	// room counts an item that just left w, in transit: w holds nobody, yet the item at q still has no room
+	qm := start(g)
+	qm.Tick = 3
+	qm.Items = []Item{{Subject: "2", Version: 1, At: "q", Since: 1, From: "src"}}
+	if got := w.Blockers(qm, qm.Items[0]); len(got) != 0 {
+		t.Errorf("w is empty: %v", got)
+	}
+	qm.Items = append(qm.Items, Item{Subject: "1", Version: 1, At: "w>done", Since: 3, From: "src", Arrive: 4})
+	if got := w.Blockers(qm, qm.Items[0]); !slices.Equal(got, []Blocker{{T: "room", Node: "w"}}) {
+		t.Errorf("room taken by a departure: %v", got)
+	}
+}
+
+// A guard term blocks while it is not held at the end of t-1 (a claim since this tick is not yet held), and a
+// "!" term while it is.
+func TestBlockersTerms(t *testing.T) {
+	g := build(t, []graph.Node{N(KindSource, "src"), N(KindThing, "p"), N(KindThing, "done"), N(KindState, "s"), N(KindState, "u")},
+		[]graph.Edge{E(EdgeFlow, "src", "p"), E(EdgeFlow, "p", "done", AttrWhen, "s,!u")})
+	w := Index(g)
+	it := Item{Subject: "1", Version: 1, At: "p", Since: 0, From: "src"}
+	m := start(g)
+	m.Tick = 3
+	m.Items = []Item{it}
+	want := func(claims []Claim, fell []string, bl ...Blocker) {
+		t.Helper()
+		m.Claims, m.Fell = claims, fell
+		if got := w.Blockers(m, it); !slices.Equal(got, bl) {
+			t.Errorf("claims %v fell %v: got %v want %v", claims, fell, got, bl)
+		}
+	}
+	want(nil, nil, Blocker{T: "term", Node: "s"})
+	want([]Claim{{Node: "s", Since: 3}}, nil, Blocker{T: "term", Node: "s"})
+	want([]Claim{{Node: "s", Since: 2}}, nil)
+	want([]Claim{{Node: "s", Since: 2}, {Node: "u", Since: 1}}, nil, Blocker{T: "term", Node: "u", Not: true})
+	want(nil, []string{"s|"})
 }
 
 // toy: the owner switches x; g = any(x); l, a state set by g; c counts x's rises (n 2).
@@ -267,6 +302,10 @@ func TestSwitchRefusalsAndStableTies(t *testing.T) {
 		"1 refused g: g is derived; switch a state", "1 refused p: p is not a state",
 		"1 refused x: only the owner switches a state", "1 refused x: x is a state: say set",
 	})
+	// an item's state is not the owner's to switch
+	fg, fm := fleet(t, false)
+	_, got = play(fg, fm, 1, map[int][]Wish{0: {sw("approved", Owner, bp(true))}})
+	eq(t, got, []string{"1 refused approved: approved is an item's state"})
 	// A tie (same target, actor and key) keeps input order, so refusals come out as given.
 	for _, in := range [][]*bool{{bp(true), bp(false)}, {bp(false), bp(true)}} {
 		_, evs := Step(g, start(g), []Wish{sw("g", Owner, in[0]), sw("g", Owner, in[1])})
@@ -334,6 +373,13 @@ func TestButtons(t *testing.T) {
 	m2.Items = []Item{{Subject: "b", Version: 1, At: "pr", From: "x"}, {Subject: "a", Version: 1, At: "pr", From: "x"}}
 	_, got = play(g, m2, 1, map[int][]Wish{0: {p(nil, "you")}})
 	eq(t, got, []string{"1 refused merge: which one: #a or #b?"})
+}
+
+func TestWorldButtonTakesNoKey(t *testing.T) {
+	g := build(t, []graph.Node{N(KindThing, "you"), N(KindButton, "go"), N(KindState, "s")},
+		[]graph.Edge{E(EdgeWish, "you", "go"), E(EdgeCause, "go", "s")})
+	_, got := play(g, start(g), 1, map[int][]Wish{0: {{Target: "go", Actor: "you", Key: ks("1")}}})
+	eq(t, got, []string{"1 refused go 1: a press on go takes no key"})
 }
 
 func TestBumpRevokesAndDropsClaims(t *testing.T) {
