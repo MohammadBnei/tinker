@@ -27,13 +27,14 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/bun" "bun@$(sed -n 's/.*"packageManager": "bun@\(.*\)".*/\1/p' package.json)" && echo "$RUNNER_TEMP/bun/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/bun" "bun@$(sed -n 's/.*"packageManager": "bun@\(.*\)".*/\1/p' package.json)" && echo "$RUNNER_TEMP/bun/node_modules/.bin" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
       - run: bun test
       - run: bun run build
-      - name: the page stays under 1,000,000 bytes (items.html and its js: a page budget)
+      - name: "the page stays under 1,000,000 bytes (items.html and its js: a page budget)"
         run: |
           size=$(cat dist/*.html dist/*.js | wc -c)
           echo "page bytes: $size"
