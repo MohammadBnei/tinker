@@ -115,7 +115,10 @@ func claim(m map[string]any) (corpus.Claim, bool) {
 	c.Form, c.Container, c.Link = sign("form"), sign("container"), sign("link")
 	c.Rule, c.Status, c.Evidence = sign("rule"), sign("status"), sign("evidence")
 	c.Key, c.Duration, c.Period, c.Reason = str("key"), str("duration"), str("period"), str("reason")
-	c.Aspects, c.GroupBy, c.Ports, c.Members = strs("aspects"), strs("groupBy"), strs("ports"), strs("members")
+	c.Aspects, c.GroupBy, c.Ports = strs("aspects"), strs("groupBy"), strs("ports")
+	if _, isContainer := m["container"]; isContainer { // validate.ts reads members only on a container
+		c.Members = strs("members")
+	}
 	c.Clears, c.Loop = flag("clears"), flag("loop")
 	if _, isLink := m["link"]; isLink {
 		from, fromOK := m["from"].(string)

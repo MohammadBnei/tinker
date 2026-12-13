@@ -689,6 +689,23 @@
     "codes": ["bad-param@a"]
   },
   {
+    "name": "members on a Thing",
+    "input": {
+      "name": "t",
+      "title": "t",
+      "claims": [
+        {
+          "id": "a",
+          "form": "Thing",
+          "label": "a",
+          "say": "s",
+          "members": ["a"]
+        }
+      ]
+    },
+    "codes": ["bad-param@a"]
+  },
+  {
     "name": "key on a When",
     "input": {
       "name": "t",
