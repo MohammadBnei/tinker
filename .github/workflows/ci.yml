@@ -47,9 +47,9 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
-  # The tick core under TinyGo (slice 2: a build check and a size report; the byte budget comes in slice 4). Pinned as
-  # ukubi-game's dev/wasm/build.sh pins it: TinyGo 0.44.0 on Go 1.27.4 (TinyGo compiles against its GOROOT's standard
-  # library, so the Go patch is part of the bytes) and binaryen 133 for wasm-opt, both by sha256. Fails only on a build error.
+  # The tick core under TinyGo: rebuilds the committed assets/tinker.wasm (dev/wasm.sh) and fails if it differs or its gzip is
+  # over budget. Pinned as ukubi-game's dev/wasm/build.sh pins it: TinyGo 0.44.0 on Go 1.27.4 (TinyGo compiles against its GOROOT's standard
+  # library, so the Go patch is part of the bytes) and binaryen 133 for wasm-opt, both by sha256.
   tinygo:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,10 +73,7 @@ jobs:
           tar xzf binaryen-version_133-x86_64-linux.tar.gz
           echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
           echo "WASMOPT=$RUNNER_TEMP/binaryen-version_133/bin/wasm-opt" >> "$GITHUB_ENV"
-      - name: build cmd/tinkerwasm
-        run: tinygo build -target=wasm-unknown -opt=s -gc=precise -panic-unwind=explicit -no-debug -trimpath -o "$RUNNER_TEMP/tinkerwasm.wasm" ./cmd/tinkerwasm
-      - name: size
-        run: |
-          size=$(wc -c < "$RUNNER_TEMP/tinkerwasm.wasm")
-          echo "tinkerwasm.wasm: $size bytes"
-          echo "tinkerwasm.wasm: $size bytes" >> "$GITHUB_STEP_SUMMARY"
+      - name: rebuild assets/tinker.wasm (raw and gzip size printed; fails over the gzip budget)
+        run: DOCKER=host sh dev/wasm.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: the committed wasm is this build
+        run: git diff --exit-code -- assets/tinker.wasm
