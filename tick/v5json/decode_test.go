@@ -169,6 +169,14 @@ func TestRefusalTable(t *testing.T) {
 			delete(n, "label")
 		}},
 		{"a wrong-case link field", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["ID"] = "x" }},
+		{"a string for a number", "cluster", CodeDecode, func(w rec) { w["tick"] = "0" }},
+		{"a string for a param", "cluster", CodeDecode, func(w rec) { params(find(w, "nodes", "evict-n1"))["delay"] = "1" }},
+		{"a number for a string", "cluster", CodeDecode, func(w rec) { find(w, "nodes", "pending")["label"] = 1 }},
+		{"an object for an array", "cluster", CodeDecode, func(w rec) { w["items"] = rec{} }},
+		{"an array for an object", "cluster", CodeDecode, func(w rec) { find(w, "nodes", "evict-n1")["params"] = []any{} }},
+		{"a number for a bool", "cluster", CodeDecode, func(w rec) { find(w, "links", "node:node-1>pending")["bump"] = 1 }},
+		{"a number in when", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["when"] = []any{1} }},
+		{"a node that is not an object", "cluster", CodeDecode, func(w rec) { w["nodes"] = append(list(w["nodes"]), "x") }},
 		{"a wrong-case top field", "cluster", CodeDecode, func(w rec) { w["Nodes"] = w["nodes"]; delete(w, "nodes") }},
 	}
 	for _, c := range cases {
