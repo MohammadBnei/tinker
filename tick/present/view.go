@@ -302,7 +302,7 @@ func (f *facts) countsOf() map[string][2]int {
 		case n.HasCap:
 			out[n.ID] = [2]int{f.w.Occupancy(f.m, n.ID), n.Capacity}
 		case n.Kind == tick.KindWait:
-			ins := f.causeIn(n.ID)
+			ins := f.w.CauseIn(n.ID)
 			keys := f.live
 			if f.scope[n.ID] == tick.ScopeWorld {
 				keys = []string{""}
@@ -333,7 +333,7 @@ func (f *facts) countsOf() map[string][2]int {
 			}
 		case n.Kind == tick.KindAny || n.Kind == tick.KindAll:
 			key := f.gateKey(n.ID)
-			ins := f.causeIn(n.ID)
+			ins := f.w.CauseIn(n.ID)
 			out[n.ID] = [2]int{f.litCount(ins, key), len(ins)}
 		case n.Kind == tick.KindCount:
 			k := 0
@@ -366,7 +366,7 @@ func (f *facts) gateKey(id string) string {
 	if f.scope[id] == tick.ScopeWorld || len(f.live) == 0 {
 		return ""
 	}
-	ins := f.causeIn(id)
+	ins := f.w.CauseIn(id)
 	best := f.live[0]
 	for _, key := range f.live[1:] {
 		if f.litCount(ins, key) > f.litCount(ins, best) {
@@ -465,7 +465,7 @@ func (f *facts) nodeView(n *tick.NodeInfo, state string, label func(string) stri
 	if gate {
 		nv.Gate, nv.Need, nv.Needs = true, "≥"+itoa(need), need
 		key := f.gateKey(id)
-		for _, l := range f.causeIn(id) {
+		for _, l := range f.w.CauseIn(id) {
 			_, on := tick.Holding(f.m, l.A, key)
 			nv.Inputs = append(nv.Inputs, Input{ID: l.A, Link: l.ID, Label: label(l.A), On: on, Not: l.Not})
 		}

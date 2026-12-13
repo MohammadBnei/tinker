@@ -25,7 +25,7 @@ type Missing struct {
 	Held, Delay int
 }
 
-// WhyStep is one step of a why-chain (present.ts WhyStep). The head step (an item) has Head set; every later
+// WhyStep is one step of a why-chain (present.ts WhyStep). The first step of an item's chain is its own; every later
 // step is a told node's claim: On says it went on (or off), and Never marks a node that never switched, whose
 // Missing names the inputs that kept it off. Line is the step as text, ids not labels.
 type WhyStep struct {
@@ -34,8 +34,7 @@ type WhyStep struct {
 	By        []tick.Ref
 	Line      string
 	On        bool
-	Head      bool // the item's own step
-	Parked    bool // Head only: the item is parked, so Blockers is its blockers (possibly none)
+	Parked    bool // the item's own step only: the item is parked, so Blockers is its blockers (possibly none)
 	Blockers  []tick.Blocker
 	Departed  *Departed
 	Never     bool
@@ -109,9 +108,9 @@ func (f *facts) whyHead(subject string) (WhyStep, bool) {
 		if len(words) > 0 {
 			line += " for " + strings.Join(words, ", ")
 		}
-		return WhyStep{Head: true, Parked: true, Node: item.At, Key: key, Tick: item.Since, By: walk, Line: line, Blockers: bs}, true
+		return WhyStep{Parked: true, Node: item.At, Key: key, Tick: item.Since, By: walk, Line: line, Blockers: bs}, true
 	}
-	st := WhyStep{Head: true, Node: item.At, Key: key, Tick: item.Since,
+	st := WhyStep{Node: item.At, Key: key, Tick: item.Since,
 		Line: "#" + subject + " at " + item.At + " since " + itoa(item.Since)}
 	// the last departure of this subject (any version): the 'key' of a departed event
 	for i := len(f.log) - 1; i >= 0; i-- {
@@ -119,12 +118,7 @@ func (f *facts) whyHead(subject string) (WhyStep, bool) {
 		if d.T != "departed" || subjectOf(d.Key) != subject {
 			continue
 		}
-		var link *tick.LinkInfo
-		for j := range f.w.Links {
-			if f.w.Links[j].ID == d.Link {
-				link = &f.w.Links[j]
-			}
-		}
+		link := f.w.Link(d.Link)
 		if link == nil {
 			break
 		}
@@ -310,7 +304,7 @@ func (f *facts) claimStep(r tick.Ref, n *tick.NodeInfo) WhyStep {
 		}
 		return brief, brief
 	}
-	ins := f.causeIn(r.Node)
+	ins := f.w.CauseIn(r.Node)
 	delay := 1
 	if n.HasDelay {
 		delay = n.Delay

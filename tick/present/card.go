@@ -157,12 +157,7 @@ func WhyCard(g *graph.Graph, m tick.Marking, log []tick.Event, what Entry, words
 		lines = append(lines, line)
 	case hasItem:
 		rest = steps[1:]
-		var link *tick.LinkInfo
-		for i := range f.w.Links {
-			if f.w.Links[i].ID == item.At {
-				link = &f.w.Links[i]
-			}
-		}
+		link := f.w.Link(item.At)
 		var where string
 		switch {
 		case link != nil:
@@ -176,10 +171,8 @@ func WhyCard(g *graph.Graph, m tick.Marking, log []tick.Event, what Entry, words
 		if d := first.Departed; d != nil {
 			addLink(d.Link)
 			var from string
-			for _, l := range f.w.Links {
-				if l.ID == d.Link {
-					from = l.A
-				}
+			if l := f.w.Link(d.Link); l != nil {
+				from = l.A
 			}
 			if link == nil {
 				if d.Tick+1 == item.Since {

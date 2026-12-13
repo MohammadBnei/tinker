@@ -92,10 +92,21 @@ func (w *World) Node(id string) *NodeInfo {
 	return nil
 }
 
+// Link is the link with this id, or nil.
+func (w *World) Link(id string) *LinkInfo {
+	for i := range w.Links {
+		if w.Links[i].ID == id {
+			return &w.Links[i]
+		}
+	}
+	return nil
+}
+
 // KeyOf is an item's key, subject@version.
 func KeyOf(i Item) string { return i.Subject + "@" + strconv.Itoa(i.Version) }
 
-func isWhen(kind string) bool {
+// IsWhen says a kind is a When: a button, any, all, clock, count or wait.
+func IsWhen(kind string) bool {
 	switch kind {
 	case KindButton, KindAny, KindAll, KindClock, KindCount, KindWait:
 		return true
@@ -104,7 +115,7 @@ func isWhen(kind string) bool {
 }
 
 // Told says whether a kind keeps its claims in the Marking: every When and every state.
-func Told(kind string) bool { return isWhen(kind) || kind == KindState }
+func Told(kind string) bool { return IsWhen(kind) || kind == KindState }
 
 // ScopeOf infers each node's scope (R3): places, sources, queues and gated buttons are item; a clock, an
 // ungated button and a state with no inputs are world; any other node is item when one of its cause inputs is.
@@ -141,8 +152,8 @@ func (w *World) ScopeOf() map[string]string {
 	return scope
 }
 
-// causeIn lists the cause links into id, in link order.
-func (w *World) causeIn(id string) []*LinkInfo {
+// CauseIn lists the cause links into id, in link order.
+func (w *World) CauseIn(id string) []*LinkInfo {
 	var out []*LinkInfo
 	for i := range w.Links {
 		if l := &w.Links[i]; l.Kind == EdgeCause && l.B == id {
@@ -180,10 +191,10 @@ func (w *World) Baseline() []Claim {
 		}
 		for i := range w.Nodes {
 			n := &w.Nodes[i]
-			if scope[n.ID] != ScopeWorld || !isWhen(n.Kind) {
+			if scope[n.ID] != ScopeWorld || !IsWhen(n.Kind) {
 				continue
 			}
-			ins := w.causeIn(n.ID)
+			ins := w.CauseIn(n.ID)
 			need, lit := w.NeedOf(n), 0
 			for _, l := range ins {
 				if Lit(was, l, "") {
@@ -295,9 +306,9 @@ func (w *World) NeedOf(n *NodeInfo) int {
 		if n.HasK {
 			return n.K
 		}
-		return len(w.causeIn(n.ID))
+		return len(w.CauseIn(n.ID))
 	case KindWait:
-		return len(w.causeIn(n.ID))
+		return len(w.CauseIn(n.ID))
 	}
 	return 0
 }

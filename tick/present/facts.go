@@ -59,16 +59,6 @@ func (f *facts) claimKey(node, k string) string {
 	return k
 }
 
-func (f *facts) causeIn(id string) []*tick.LinkInfo {
-	var out []*tick.LinkInfo
-	for i := range f.w.Links {
-		if l := &f.w.Links[i]; l.Kind == tick.EdgeCause && l.B == id {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
 // isActor says id is the owner or a node a wish link presses from.
 func (f *facts) isActor(id string) bool {
 	if id == tick.Owner {
@@ -148,7 +138,7 @@ func (f *facts) settled(key string, back []tick.Term) map[string]bool {
 		}
 		next := map[string]bool{}
 		for _, n := range told {
-			ins := f.causeIn(n.ID)
+			ins := f.w.CauseIn(n.ID)
 			lits := 0
 			for _, l := range ins {
 				if tick.Lit(was, l, key) {
@@ -280,15 +270,13 @@ func (f *facts) amberOf(i tick.Item) []tick.Blocker {
 // notInput is the input a term on node reads as: S, when node is a When whose one cause input is a NOT link from
 // S and their facts agree under holds. The term then reads as S with its sense flipped.
 func (f *facts) notInput(node string, holds func(string) bool) (string, bool) {
-	ins := f.causeIn(node)
+	ins := f.w.CauseIn(node)
 	w := f.w.Node(node)
-	if len(ins) == 1 && ins[0].Not && w != nil && isWhen(w.Kind) && holds(ins[0].A) != holds(node) {
+	if len(ins) == 1 && ins[0].Not && w != nil && tick.IsWhen(w.Kind) && holds(ins[0].A) != holds(node) {
 		return ins[0].A, true
 	}
 	return "", false
 }
-
-func isWhen(kind string) bool { form, _ := tick.Form(kind); return form == "When" }
 
 // blockerText is a blocker in words for a why-chain line, name mapping a node id.
 func blockerText(b tick.Blocker, name func(string) string) string {
@@ -303,4 +291,102 @@ func blockerText(b tick.Blocker, name func(string) string) string {
 	case "until":
 		return "until " + itoa(b.Tick)
 	case "behind":
-... (+99 lines) [see remaining: rtk proxy git show HEAD:tick/present/facts.go | tail -n +306]
+		return "behind #" + b.Subject
+	}
+	return "no way out"
+}
+
+// blockerWords is a blocker in plain words, for the status line and the card, never "not x". opened: the term
+// opened this tick.
+func (f *facts) blockerWords(i tick.Item, b tick.Blocker, name func(string) string, opened bool) string {
+	switch b.T {
+	case "room":
+		return "there is room in " + name(b.Node)
+	case "until":
+		return "tick " + itoa(b.Tick)
+	case "behind":
+		return "#" + b.Subject + " ahead of it has left"
+	case "term":
+	default:
+		return "a way out"
+	}
+	on := func(id string) string {
+		s := name(id) + " is on"
+		if f.base[id] {
+			s += " again"
+		}
+		return s
+	}
+	key := tick.KeyOf(i)
+	holds := func(id string) bool { _, ok := tick.Holding(f.m, id, key); return ok }
+	s, ok := f.notInput(b.Node, holds)
+	switch {
+	case ok && b.Not:
+		return on(s)
+	case ok && opened:
+		return name(s) + " went off"
+	case ok:
+		return name(s) + " goes off"
+	case b.Not && opened:
+		return name(b.Node) + " stopped"
+	case b.Not:
+		return name(b.Node) + " stops"
+	}
+	return on(b.Node)
+}
+
+// heldWords is what holds item i, framed for the tick (present.ts heldWords): next is true when a guard term
+// that opened this tick lets it go next tick, and words are then those terms; else the words of what holds it
+// now. terms are the guard terms named, for the card's claim walk.
+func (f *facts) heldWords(i tick.Item, held []tick.Blocker, name func(string) string) (next bool, words []string, terms []tick.Blocker) {
+	key := tick.KeyOf(i)
+	ways := f.w.WaysOut(i)
+	var open []tick.Blocker
+	room := false
+	for _, b := range held {
+		if b.T == "term" && f.termOpen(termOf(b), key) {
+			open = append(open, b)
+		}
+		room = room || b.T == "room" || b.T == "behind"
+	}
+	someWay := false
+	for _, l := range ways {
+		all := true
+		for _, r := range tick.Terms(l) {
+			all = all && f.termOpen(r, key)
+		}
+		someWay = someWay || all
+	}
+	if i.WaitUntil <= f.m.Tick+1 && !room && someWay && len(open) > 0 {
+		for _, b := range open {
+			words = append(words, f.blockerWords(i, b, name, true))
+		}
+		return true, words, open
+	}
+	seen := map[string]bool{}
+	for _, l := range ways {
+		for _, r := range tick.Terms(l) {
+			if !f.termOpen(r, key) && !seen[termID(r)] {
+				seen[termID(r)] = true
+				terms = append(terms, tick.Blocker{T: "term", Node: r.Node, Not: r.Not})
+			}
+		}
+	}
+	for _, b := range terms {
+		words = append(words, f.blockerWords(i, b, name, false))
+	}
+	for _, b := range held {
+		if b.T != "term" {
+			words = append(words, f.blockerWords(i, b, name, false))
+		}
+	}
+	return false, words, terms
+}
+
+// leaveWords is the lag-tick phrase's one owner: "may leave [place] next tick: A and B".
+func leaveWords(words []string, place string) string {
+	if place != "" {
+		place += " "
+	}
+	return "may leave " + place + "next tick: " + strings.Join(words, " and ")
+}

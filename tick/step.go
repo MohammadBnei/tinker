@@ -105,7 +105,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 			switch {
 			case target == nil || !w.Switchable(target.ID, scope):
 				switch {
-				case target != nil && isWhen(target.Kind):
+				case target != nil && IsWhen(target.Kind):
 					refuse(wish.Target + " is derived; switch a state")
 				case target == nil || target.Kind != KindState:
 					refuse(wish.Target + " is not a state")
@@ -234,7 +234,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 		if n.Subject == "" {
 			continue
 		}
-		for _, l := range w.causeIn(n.ID) {
+		for _, l := range w.CauseIn(n.ID) {
 			if Rose(m, l.A, "") {
 				if !risen[n.Subject] {
 					rise(n.ID, n.Subject, Ref{Node: l.A, Tick: t - 1})
@@ -313,7 +313,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 		if !Told(n.Kind) {
 			continue
 		}
-		ins := w.causeIn(n.ID)
+		ins := w.CauseIn(n.ID)
 		ks := keys
 		if scope[n.ID] == ScopeWorld {
 			ks = []string{""}

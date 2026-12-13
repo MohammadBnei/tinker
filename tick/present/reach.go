@@ -44,7 +44,7 @@ func (f *facts) reach(key, at string) (on, off map[string]bool) {
 	for grew := true; grew; {
 		size := len(on) + len(off)
 		for _, n := range told {
-			ins := f.causeIn(n.ID)
+			ins := f.w.CauseIn(n.ID)
 			lits, unlits := 0, 0
 			for _, l := range ins {
 				if can(l, true) {

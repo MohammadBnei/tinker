@@ -56,7 +56,7 @@ func (f *facts) statusOrder() []tick.Item {
 	enter := func(r tick.Ref) frame {
 		id := idOf(r)
 		memoed[id], memo[id] = true, false
-		return frame{ref: r, ins: f.causeIn(r.Node)}
+		return frame{ref: r, ins: f.w.CauseIn(r.Node)}
 	}
 	// yours is present.ts's recursion on an explicit stack: the walk goes back one tick per cause input, so a
 	// ring that never switched must not cost stack at tick 10000.
