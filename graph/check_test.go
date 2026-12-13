@@ -16,7 +16,7 @@ func okSchema() Schema {
 }
 
 // faults flattens a Check error into "code@at" strings.
-func faults(t *testing.T, err error) []string {
+func checkFaults(t *testing.T, err error) []string {
 	t.Helper()
 	var out []string
 	if err == nil {
@@ -69,7 +69,7 @@ func TestCheckFaults(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := okSchema()
 			c.mod(&s)
-			if got := faults(t, s.Check()); !reflect.DeepEqual(got, c.want) {
+			if got := checkFaults(t, s.Check()); !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("got %v want %v", got, c.want)
 			}
 		})

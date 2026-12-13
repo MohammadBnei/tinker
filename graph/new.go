@@ -13,6 +13,10 @@ import (
 // dedupes edges first: New refuses duplicates. Loops of an acyclic kind that share nodes are reported as one cycle
 // fault (per strongly connected component).
 func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
+	// A faulty schema says nothing reliable about a graph: report the schema's faults alone.
+	if err := s.Check(); err != nil {
+		return nil, err
+	}
 	s = cloneSchema(s)
 	var fs []*Fault
 	fault := func(code, at, say string) { fs = append(fs, &Fault{Code: code, At: at, Say: say}) }
