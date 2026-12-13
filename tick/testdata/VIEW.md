@@ -5,7 +5,7 @@ line from the world and `log` (every event since tick 0). `golden/<dir>/<file>.v
 line's UTF-8 bytes, no newline) of each line, one per line. The Go builder must produce the same bytes.
 `bun tick/testdata/record.ts --dump <dir>/<story> <tick>` prints the line, to diff against a Go mismatch.
 
-Canonical: no spaces, object keys sorted (byte order), arrays in the order given, strings as JSON.stringify writes them
+Canonical: no spaces, object keys sorted (UTF-16 code-unit order, equals byte order for ASCII), arrays in the order given, strings as JSON.stringify writes them
 (non-ASCII raw), integers only (no floats anywhere), an `undefined` field left out, null never written.
 
     {"chain":{...},"view":{...},"why":{...}}
@@ -20,7 +20,7 @@ Canonical: no spaces, object keys sorted (byte order), arrays in the order given
   - `change`: bool.
   - `fill`: node id -> `[k, n]` (integers), for each wait When that counts and each Thing with a delay (waitFill's ids);
     the projector divides. `{}` when none.
-  - `items`: sorted by `key` (byte order); each: `chip` (`#<subject>`, never the version), `ending` (only when ended), `key`,
+  - `items`: sorted by `key` (UTF-16 code-unit order, equals byte order for ASCII); each: `chip` (`#<subject>`, never the version), `ending` (only when ended), `key`,
     `link` or `node` (exactly one), `parked` (bool, true when it has no link), `since` (the item's since), `slot`, `stack`
     (only when > 0).
   - `nodes`: reading order, not sorted; each: `caption`, `count` ("k/n", only when counted), `detail`, `gloss` (only when
