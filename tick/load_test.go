@@ -45,7 +45,11 @@ func TestMarkingRefusals(t *testing.T) {
 		{CodeFell, Marking{TickSeconds: 1, Fell: []string{"a|x@1"}}},
 		{CodeFell, Marking{TickSeconds: 1, Fell: []string{"st"}}},
 		{CodeFell, Marking{TickSeconds: 1, Fell: []string{"|x"}}},
-		{CodeMem, Marking{TickSeconds: 1, Mem: map[string]int{"count|x": 0}}},
+		{CodeMem, Marking{TickSeconds: 1, Mem: map[string]int{"c|x": 0}}},
+		{CodeMem, Marking{TickSeconds: 1, Mem: map[string]int{"off/ghost": 1}}},
+		{CodeMem, Marking{TickSeconds: 1, Mem: map[string]int{"ghost|x": 1}}},
+		{CodeMem, Marking{TickSeconds: 1, Mem: map[string]int{"a|x": 1}}},
+		{CodeMem, Marking{TickSeconds: 1, Mem: map[string]int{"junk": 1}}},
 	}
 	for i, c := range cases {
 		w := base()
@@ -59,7 +63,7 @@ func TestMarkingAccepts(t *testing.T) {
 	w := base()
 	w.set("a", AttrDelay, "5")
 	// an item-scope state keeps a claim keyed by a live item
-	w.nodes = append(w.nodes, nd("s", KindState))
+	w.nodes = append(w.nodes, nd("s", KindState), nd("c", KindCount, AttrN, "2"))
 	w.edges = append(w.edges, ed(EdgeCause, "a", "s"))
 	m := Marking{
 		Tick: 2, Seq: 1, TickSeconds: 1,
@@ -70,7 +74,7 @@ func TestMarkingAccepts(t *testing.T) {
 		},
 		Claims: []Claim{{Node: "st"}, {Node: "s", Key: "x@1", Since: 1}},
 		Fell:   []string{"s|y@1"},
-		Mem:    map[string]int{"count|x": 1},
+		Mem:    map[string]int{"c|x": 1, "off/st": 2},
 	}
 	if err := load(w, m); err != nil {
 		t.Fatal(err)

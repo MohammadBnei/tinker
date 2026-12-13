@@ -21,6 +21,11 @@ func Load(nodes []graph.Node, edges []graph.Edge, m Marking) (*graph.Graph, Mark
 	return g, m, nil
 }
 
+func isKind(g *graph.Graph, id, kind string) bool {
+	n, ok := g.Node(id)
+	return ok && n.Kind == kind
+}
+
 // checkMarking holds the marking to the graph: ranges, items (at a place or in a flow), claims, fell and mem.
 // An explicit Arrive or WaitUntil is never 0 in v5, so 0 is absent.
 func checkMarking(g *graph.Graph, m Marking) error {
@@ -104,6 +109,13 @@ func checkMarking(g *graph.Graph, m Marking) error {
 	for k, v := range m.Mem {
 		if v < 1 {
 			f(CodeMem, k, "must be an integer >= 1")
+		}
+		if off, ok := strings.CutPrefix(k, "off/"); ok {
+			if _, isNode := g.Node(off); !isNode {
+				f(CodeMem, k, "off/ must name a node")
+			}
+		} else if id, _, _ := strings.Cut(k, "|"); !isKind(g, id, KindCount) {
+			f(CodeMem, k, "must be off/node or a count node|subject")
 		}
 	}
 	return JoinFaults(fs)

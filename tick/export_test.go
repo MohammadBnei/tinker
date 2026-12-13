@@ -15,7 +15,7 @@ func TestExportV5(t *testing.T) {
 		Tick: 2, Seq: 1, TickSeconds: 1,
 		Items:  []Item{{Subject: "x", Version: 1, At: "a", Since: 1, From: "src", WaitUntil: 3}, {Subject: "y", Version: 2, At: "src>a", Since: 1, From: "src", Arrive: 2, Ending: ""}},
 		Claims: []Claim{{Node: "st", Key: "x@1", Since: 1}},
-		Mem:    map[string]int{"b": 2, "a": 1},
+		Mem:    map[string]int{"off/st": 2, "off/a": 1},
 	}
 	g, m, err := Load(w.nodes, w.edges, m)
 	if err != nil {
@@ -25,7 +25,7 @@ func TestExportV5(t *testing.T) {
 		`"items":[{"at":"a","from":"src","since":1,"subject":"x","version":1,"waitUntil":3},{"arrive":2,"at":"src>a","from":"src","since":1,"subject":"y","version":2}],` +
 		`"links":[{"a":"you","b":"src","id":"you!src","kind":"wish"},{"a":"src","b":"a","id":"src>a","kind":"flow"},{"a":"a","b":"done","id":"a>done","kind":"flow"},` +
 		`{"a":"a","b":"st","id":"a~st","kind":"cause"},{"a":"src","b":"done","bump":true,"id":"src>done","kind":"flow","when":["st","!btn"]}],` +
-		`"mem":{"a":1,"b":2},` +
+		`"mem":{"off/a":1,"off/st":2},` +
 		`"nodes":[{"form":"Thing","id":"you","label":"you","x":0,"z":0},{"behaviour":"press","form":"Thing","id":"src","label":"src","x":0,"z":0},` +
 		`{"form":"Thing","id":"a","label":"q\"\n\b","params":{"delay":3},"x":12.5,"z":0},{"form":"Thing","id":"done","label":"done","outcome":"win","x":0,"z":0},` +
 		`{"behaviour":"state","form":"Thing","id":"st","label":"st","x":0,"z":0},{"behaviour":"press","form":"When","id":"btn","label":"btn","x":0,"z":0},` +
