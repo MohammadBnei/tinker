@@ -25,7 +25,9 @@ import {
   loadEngine,
   type NodeState,
   type NodeView,
+  OWNER,
   type Route,
+  told,
   type View,
   type ViewModel,
   type Wish,
@@ -50,22 +52,22 @@ import { keyColour, ONE_X_TICK_MS } from './tokens';
 import { ONE_ITEM, WORLD_PRESETS } from './worlds';
 
 // The engine is the wasm (engine.ts): a page that cannot load it says so and stops, never a blank page.
-let engine: Engine;
-try {
-  engine = await loadEngine(wasmUrl);
-} catch (e) {
+/** The one alert for a dead engine (it did not load, or it crashed while playing): nothing is shown past it. */
+function engineAlert(what: string, e: unknown): void {
   const msg = document.createElement('p');
   msg.setAttribute('role', 'alert');
   msg.style.cssText = 'position:fixed;inset:0;margin:0;padding:2em;background:#0b0f14;color:#e6edf3;z-index:99';
-  msg.textContent = `The engine did not load, so there is nothing to show: ${e instanceof Error ? e.message : String(e)}`;
+  msg.textContent = `The engine ${what}, so there is nothing to show: ${e instanceof Error ? e.message : String(e)}`;
   document.body.append(msg);
+}
+let engine: Engine;
+let dead = false; // the engine crashed (code 2: it is dead for good): the loop stops, the alert stays
+try {
+  engine = await loadEngine(wasmUrl);
+} catch (e) {
+  engineAlert('did not load', e);
   throw e;
 }
-
-/** A told node keeps its claims: every When and every state Thing (the page's one actor is the owner). */
-const told = (n: WorldShape['nodes'][number]): boolean =>
-  n.form === 'When' || (n.form === 'Thing' && n.behaviour === 'state');
-const OWNER = 'owner';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const statusEl = document.getElementById('status') as HTMLElement;
@@ -976,8 +978,16 @@ hintEl.addEventListener('click', () => {
 });
 
 function advance(): void {
-  log.push(...engine.step(wishes));
-  world = engine.world();
+  if (dead) return;
+  try {
+    log.push(...engine.step(wishes));
+    world = engine.world();
+  } catch (e) {
+    dead = true;
+    playing = false;
+    engineAlert('stopped', e);
+    return;
+  }
   rev++;
   wishes = [];
   checkLadder();
@@ -2470,6 +2480,7 @@ function leader(l: Label, s: { x: number; y: number; w: number; h: number }): vo
 }
 
 function loop(now: number): void {
+  if (dead) return;
   if (playing) {
     stepAt = -Infinity; // Play owns frac now; a later Pause keeps the token where it is
     const tickMs = ONE_X_TICK_MS / speed;

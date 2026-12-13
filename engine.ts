@@ -162,6 +162,12 @@ export type WorldEvent =
 export const EVENT_KINDS = ['refused', 'spawned', 'arrived', 'ended', 'claim', 'departed', 'revoked'] as const;
 export type EventKind = WorldEvent['t'];
 
+/** The reserved actor that switches states; a node may take this id only as a plain Thing (the owner's mark). */
+export const OWNER = 'owner';
+
+/** A told node keeps its claims in `world.claims`: every When and every state Thing. */
+export const told = (n: Node): boolean => n.form === 'When' || (n.form === 'Thing' && n.behaviour === 'state');
+
 /** The routing rules a place may name, by name. */
 export const ROUTES = ['first-fit', 'least-loaded'] as const;
 export type Route = (typeof ROUTES)[number];

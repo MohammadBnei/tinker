@@ -22,11 +22,13 @@ import {
   type Link,
   type Node,
   type Outcome,
+  OWNER,
   type Params,
   type Ref,
   ROUTES,
   type Route,
   type Scope,
+  told,
   type Wish,
   type WorldEvent,
   type WorldShape,
@@ -46,11 +48,13 @@ export {
   type LinkKind,
   type Node,
   type Outcome,
+  OWNER,
   type Params,
   type Ref,
   ROUTES,
   type Route,
   type Scope,
+  told,
   type Wish,
   type WorldEvent,
   type WorldShape,
@@ -83,15 +87,10 @@ export const ROUTE_RULES: Readonly<Record<Route, RouteRule>> = {
   'least-loaded': (open) => open.reduce((best, o) => (o.room > best.room ? o : best)),
 };
 
-/** The reserved actor that switches states; a node may take this id only as a plain Thing (the owner's mark). */
-export const OWNER = 'owner';
 /** The longest delay and the longest clock period: one hour at 10 s a tick. */
 export const DELAY_MAX = 360;
 
 export const keyOf = (i: Item): string => `${i.subject}@${i.version}`;
-
-/** A told node keeps its claims in `world.claims`: every When and every state Thing. */
-export const told = (n: Node): boolean => n.form === 'When' || (n.form === 'Thing' && n.behaviour === 'state');
 
 /** A node that items can be at: a plain Thing, a source or a Store. */
 const holdsItems = (n: Node): boolean => n.form === 'Store' || (n.form === 'Thing' && n.behaviour !== 'state');
