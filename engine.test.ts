@@ -5,9 +5,8 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import wasmUrl from './assets/tinker.wasm' with { type: 'file' };
-import { type Engine, engineFrom, wire } from './engine';
+import { type Engine, engineFrom, type WorldEvent, type WorldShape, wire } from './engine';
 import { LADDER } from './ladder';
-import type { WorldEvent, WorldShape } from './world';
 
 const dir = join(import.meta.dir, 'presets');
 const bytes = await Bun.file(wasmUrl).arrayBuffer();

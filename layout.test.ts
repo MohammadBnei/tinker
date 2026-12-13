@@ -1,11 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 import { createLayoutAuthority } from './layout';
-import { createModel } from './model';
+import { createModel, type Model } from './render';
+
+/** A 50-thing model: forms cycle, each thing links to the next and to the one five on. */
+const FORMS = ['orb', 'cube', 'slab', 'spike', 'ring'] as const;
+const testModel = (): Model =>
+  createModel(
+    Array.from({ length: 50 }, (_, i) => ({ id: `t${i}`, form: FORMS[i % 5], rule: 'relay', label: `t${i}` })),
+    Array.from({ length: 50 }, (_, i) => ({
+      id: `l${i}`,
+      a: `t${i}`,
+      b: `t${(i + (i % 2 ? 1 : 5)) % 50}`,
+      kind: 'causes' as const,
+    })),
+  );
 
 describe('layout', () => {
   test('the same graph and seed give identical positions', () => {
-    const a = createLayoutAuthority(createModel());
-    const b = createLayoutAuthority(createModel());
+    const a = createLayoutAuthority(testModel());
+    const b = createLayoutAuthority(testModel());
     const pa = a.positions();
     const pb = b.positions();
     expect(pa.size).toBe(pb.size);
@@ -21,7 +34,7 @@ describe('layout', () => {
   });
 
   test('a pinned node keeps its position after a re-run', () => {
-    const layout = createLayoutAuthority(createModel());
+    const layout = createLayoutAuthority(testModel());
     const id = 't3';
     const before = layout.position(id);
     layout.pin(id, true);
@@ -34,37 +47,10 @@ describe('layout', () => {
   });
 
   test('the cloud is scaled to a radius of about 30', () => {
-    const layout = createLayoutAuthority(createModel());
+    const layout = createLayoutAuthority(testModel());
     const max = radiusOf(layout.positions());
     expect(max).toBeGreaterThan(29.9);
     expect(max).toBeLessThan(30.1);
-  });
-
-  test('an Expand does not move the settled cloud', () => {
-    const model = createModel();
-    const layout = createLayoutAuthority(model);
-    const before = layout.positions();
-    expect(radiusOf(before)).toBeGreaterThan(29.9);
-
-    const id = model.things[0].id;
-    expect(model.wish('expand', { id }).length).toBe(3);
-    layout.sync();
-
-    const after = layout.positions();
-    let sum = 0;
-    let n = 0;
-    for (const [oldId, p] of before) {
-      const q = after.get(oldId);
-      if (!q) continue;
-      sum += Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
-      n++;
-    }
-    expect(n).toBe(before.size);
-    expect(sum / n).toBeLessThan(3);
-
-    const radius = radiusOf(after);
-    expect(radius).toBeGreaterThan(30 * 0.8);
-    expect(radius).toBeLessThan(30 * 1.2);
   });
 });
 

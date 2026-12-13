@@ -367,7 +367,7 @@ interface ParticleLink {
 
 /**
  * `hero`: items.html only, until the cut-over (PR 5): the token is the hero (round, size 4, over every
- * mark). index.html keeps its replay tokens as they are.
+ * mark).
  */
 export function createSpikeRenderer(
   canvas: HTMLCanvasElement,

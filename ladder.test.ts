@@ -1,36 +1,26 @@
-// The ladder (ladder.ts): every step's world parses, its check fails on the untouched world, and its story under
-// scenarios/ladder/ (the canonical solution) replays line for line and passes the check, and a near miss per step
-// (the review's cases: plain presses, two helpers off, a machine back on in time) does not pass. Every step has one.
+// The ladder (ladder.ts) on the real wasm engine: every step's check fails on the untouched world, a near miss per step
+// (the review's cases: plain presses, two helpers off, a machine back on in time) does not pass, and every step has one.
+// The canonical solution of each step passes in engine.test.ts; the story files' events and why lines are Go's tests.
 
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import wasmUrl from './assets/tinker.wasm' with { type: 'file' };
+import { engineFrom, type Wish, type WorldEvent, type WorldShape } from './engine';
 import { LADDER } from './ladder';
-import { type Scenario, whyChain } from './present';
-import { eventLine, parseWorld, step, type Wish, type WorldEvent, type WorldShape } from './world';
 
-const dir = join(import.meta.dir, 'scenarios', 'ladder');
-const stories = readdirSync(dir)
-  .sort()
-  .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Scenario);
-
+const wasm = await Bun.file(wasmUrl).arrayBuffer();
 type Press = Wish & { at: number };
 const press = (at: number, more: Partial<Wish> = {}): Press => ({ at, target: 'start', actor: 'owner', ...more });
 const pod = (at: number): Press => press(at, { target: 'new' });
 const flip = (at: number, target: string, set: boolean): Press => ({ at, target, actor: 'owner', set });
 
 /** Play `presses` on a world for `ticks` ticks: the world at the end and the log. */
-function run(world: WorldShape, ticks: number, presses: readonly Press[]): [WorldShape, WorldEvent[]] {
+function run(start: WorldShape, ticks: number, presses: readonly Press[]): [WorldShape, WorldEvent[]] {
+  const e = engineFrom(wasm);
+  e.load(start);
   const log: WorldEvent[] = [];
-  for (let t = 0; t < ticks; t++) {
-    const r = step(
-      world,
-      presses.filter((p) => p.at === t).map(({ at, ...wish }) => wish),
-    );
-    world = r.world;
-    log.push(...r.events);
-  }
-  return [world, log];
+  for (let t = 0; t < ticks; t++)
+    log.push(...e.step(presses.filter((p) => p.at === t).map(({ at: _at, ...wish }): Wish => wish)));
+  return [e.world(), log];
 }
 
 /** A near miss per step, by preset name: a run close to the answer that the check must refuse. */
@@ -152,9 +142,6 @@ describe('ladder', () => {
     ]);
     expect(s.check(world, log)).toBe(true);
   });
-  test('one story per step, in order', () => {
-    expect(stories.map((s) => s.preset)).toEqual(LADDER.map((s) => s.id));
-  });
   test('every step has a near miss', () => {
     expect(LADDER.filter((s) => !NEAR[s.id]?.length).map((s) => s.id)).toEqual([]);
   });
@@ -164,9 +151,8 @@ describe('ladder', () => {
   test('a step with a question says to answer it: Done needs the answer too', () => {
     expect(LADDER.filter((s) => s.choices && !/answer the question/.test(s.task)).map((s) => s.id)).toEqual([]);
   });
-  for (const [i, s] of LADDER.entries()) {
-    test(`${s.id} ${s.title}: parses, unsolved at the start`, () => {
-      expect(parseWorld(s.world)).toMatchObject({ ok: true });
+  for (const s of LADDER) {
+    test(`${s.id} ${s.title}: unsolved at the start`, () => {
       expect(s.check(s.world, [])).toBe(false);
     });
     for (const [name, ticks, presses] of NEAR[s.id] ?? []) {
@@ -175,25 +161,5 @@ describe('ladder', () => {
         expect(s.check(world, log)).toBe(false);
       });
     }
-    test(`${s.id} story: ${stories[i]?.row}`, () => {
-      const story = stories[i];
-      let world = s.world;
-      const log: WorldEvent[] = [];
-      const why: Record<string, Record<string, string[]>> = {};
-      for (let t = 0; t < story.ticks; t++) {
-        const r = step(
-          world,
-          story.presses.filter((p) => p.at === t).map(({ at, ...wish }) => wish),
-        );
-        world = r.world;
-        log.push(...r.events);
-        for (const subject of Object.keys(story.why?.[world.tick] ?? {})) {
-          why[world.tick] = { ...why[world.tick], [subject]: whyChain(world, log, subject).map((w) => w.line) };
-        }
-      }
-      expect(log.map(eventLine)).toEqual(story.events);
-      expect(why).toEqual(story.why ?? {});
-      expect(s.check(world, log)).toBe(true);
-    });
   }
 });

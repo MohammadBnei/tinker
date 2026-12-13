@@ -1,7 +1,20 @@
 import { describe, expect, test } from 'bun:test';
 import { CHANNELS } from './channels';
-import { createModel, type Thing } from './model';
+import { createModel, type Model, type Thing } from './render';
 import { FORM_OF, LOOK_CHANNEL, type StyleState, statusOf, styleOf } from './style';
+
+/** A 50-thing model: forms cycle, each thing links to the next and to the one five on. */
+const FORMS = ['orb', 'cube', 'slab', 'spike', 'ring'] as const;
+const testModel = (): Model =>
+  createModel(
+    Array.from({ length: 50 }, (_, i) => ({ id: `t${i}`, form: FORMS[i % 5], rule: 'relay', label: `t${i}` })),
+    Array.from({ length: 50 }, (_, i) => ({
+      id: `l${i}`,
+      a: `t${i}`,
+      b: `t${(i + (i % 2 ? 1 : 5)) % 50}`,
+      kind: 'causes' as const,
+    })),
+  );
 
 const none: StyleState = { selected: null };
 const noQueue = { queues: {}, held: {}, waiting: new Set<string>() };
@@ -17,7 +30,7 @@ describe('style', () => {
     expect(FORM_OF.moment).toBe('slab');
     expect(FORM_OF.tension).toBe('spike');
     expect(FORM_OF.machine).toBe('ring');
-    const m = createModel();
+    const m = testModel();
     for (const t of m.things) expect(styleOf(t, none).form).toBe(FORM_OF[t.kind]);
   });
 
@@ -92,13 +105,13 @@ describe('style', () => {
     expect(styleOf(t, none).halo).toBe(false);
     expect(styleOf(t, { selected: t.id }).halo).toBe(true);
     expect(styleOf(t, { selected: t.id, mode: 'build' }).halo).toBe(true);
-    const m = createModel();
+    const m = testModel();
     const state: StyleState = { selected: 'l0' };
     for (const x of m.things) expect(styleOf(x, state).halo).toBe(false);
   });
 
   test('opacity is always 1', () => {
-    const m = createModel();
+    const m = testModel();
     for (const mode of ['explore', 'build'] as const) {
       for (const selected of [null, m.things[0].id]) {
         for (const x of m.things) expect(styleOf(x, { selected, mode }).opacity).toBe(1);
