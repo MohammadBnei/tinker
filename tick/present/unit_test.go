@@ -105,8 +105,8 @@ func TestStatusOrderRingAtTick10000(t *testing.T) {
 
 func TestFlagsPassThrough(t *testing.T) {
 	g, m := tload(t, []graph.Node{tnode("0", "a", tick.KindThing)}, nil, tick.Marking{})
-	got := string(AppendView(nil, Present(g, m, nil, Opts{Flags: map[string]uint8{"a": FlagUnknown | FlagStale}})))
-	if !strings.Contains(got, `"flags":["unknown","stale"]`) {
+	got := string(AppendView(nil, Present(g, m, nil, Opts{Flags: map[string][]string{"a": {"stale", "bogus", "unknown", "stale"}}})))
+	if !strings.Contains(got, `"flags":["unknown","stale"]`) { // Marks order, deduped, "bogus" ignored
 		t.Errorf("flags: %s", got)
 	}
 	if !slices.Equal(Marks, []string{"unknown", "stale", "switch"}) {

@@ -18,20 +18,13 @@ var (
 	KeySlots   = []string{"slot1", "slot2", "slot3", "slot4"}
 )
 
-// The bits of Opts.Flags and NodeView.Flags, in Marks order. A host sets them per node id, never from the log.
-// ponytail: where a host keeps them is decided in slice 5; here they only pass through Opts.
-const (
-	FlagUnknown uint8 = 1 << iota
-	FlagStale
-	FlagSwitch
-)
-
 // Opts are the page's inputs, none from the log: a subject chosen on the page (buttons act on it), a Theme's
-// words (an id, a state name or "gloss/<id>" -> the text shown), and the host's flags per node id.
+// words (an id, a state name or "gloss/<id>" -> the text shown), and the host's flags per node id
+// (names from Marks; a name not in Marks is ignored). Where a host keeps them is decided in slice 5.
 type Opts struct {
 	Focus string
 	Words map[string]string
-	Flags map[string]uint8
+	Flags map[string][]string
 }
 
 // View is the tick's view model (present.ts ViewModel) minus the projector's fields: mode, item u and focused.
@@ -57,7 +50,7 @@ type NodeView struct {
 	Inputs           []Input
 	Pulse            Pulse // Every 0: not a clock
 	Switch, On       bool
-	Flags            uint8
+	Flags            []string // the host's, sorted and deduped
 	Caption, Detail  string
 	Gloss            string
 	HasGloss         bool
@@ -458,7 +451,12 @@ func (f *facts) nodeView(n *tick.NodeInfo, state string, label func(string) stri
 	count, counted := f.counts[id]
 	gate := n.Kind == tick.KindAny || n.Kind == tick.KindAll
 	need := f.w.NeedOf(n)
-	nv := NodeView{ID: id, Label: label(id), State: state, Flags: o.Flags[id]}
+	nv := NodeView{ID: id, Label: label(id), State: state}
+	for _, name := range Marks {
+		if slices.Contains(o.Flags[id], name) {
+			nv.Flags = append(nv.Flags, name)
+		}
+	}
 	if counted {
 		nv.Count = itoa(count[0]) + "/" + itoa(count[1])
 	}
@@ -475,9 +473,6 @@ func (f *facts) nodeView(n *tick.NodeInfo, state string, label func(string) stri
 	}
 	nv.Gloss, nv.HasGloss = o.Words["gloss/"+id]
 	nv.Switch = f.w.Switchable(id, f.scope)
-	if nv.Switch {
-		nv.Flags |= FlagSwitch
-	}
 	on := f.claimed(id)
 	nv.On = on
 	var presses []string

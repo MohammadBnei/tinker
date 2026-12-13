@@ -100,15 +100,9 @@ func appendNode(b []byte, n NodeView) []byte {
 		b = str(b, "count", n.Count)
 	}
 	b = str(b, "detail", n.Detail)
-	if fl := n.Flags &^ FlagSwitch; fl != 0 {
+	if len(n.Flags) > 0 {
 		b = field(b, "flags")
-		var names []string
-		for i, name := range Marks {
-			if fl&(1<<i) != 0 {
-				names = append(names, name)
-			}
-		}
-		b = list(b, len(names), func(b []byte, i int) []byte { return graph.AppendString(b, names[i]) })
+		b = list(b, len(n.Flags), func(b []byte, i int) []byte { return graph.AppendString(b, n.Flags[i]) })
 	}
 	if n.HasGloss {
 		b = str(b, "gloss", n.Gloss)
