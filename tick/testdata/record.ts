@@ -60,12 +60,24 @@ function viewLine(world: WorldShape, log: readonly WorldEvent[]): string {
     chain[s] = whyChain(world, log, s).map((w) => w.line);
     why[s] = whyCard(world, log, s);
   }
-  return canon({ chain, view, why });
+  const out = { chain, view, why };
+  strict(out, 'view');
+  return canon(out);
 }
 
-/** Plays a story and returns its view line per tick (after the tick's step; `log` is every event so far). */
-function viewLines(s: Scenario, world: WorldShape): string[] {
-  const out: string[] = [];
+/** VIEW.md: integers only, never null. */
+function strict(v: unknown, at: string): void {
+  if (typeof v === 'number' && !Number.isInteger(v)) throw new Error(`view ${at}: ${v} is not an integer`);
+  if (v === null) throw new Error(`view ${at}: null`);
+  if (typeof v === 'object') for (const [k, x] of Object.entries(v)) strict(x, `${at}.${k}`);
+}
+
+const sha = (line: string): string => createHash('sha256').update(line).digest('hex');
+
+/** Plays a story once: per tick the golden line (events and marking) and the view line (after the tick's step; `log` is every event so far), then the final world. */
+function play(s: Scenario, world: WorldShape): { lines: string[]; views: string[] } {
+  const lines: string[] = [];
+  const views: string[] = [];
   const log: WorldEvent[] = [];
   for (let t = 0; t < s.ticks; t++) {
     const r = step(
@@ -74,27 +86,12 @@ function viewLines(s: Scenario, world: WorldShape): string[] {
     );
     world = r.world;
     log.push(...r.events);
-    out.push(viewLine(world, log));
-  }
-  return out;
-}
-
-const sha = (line: string): string => createHash('sha256').update(line).digest('hex');
-
-/** The golden of one story: a line per tick, then the final world. */
-function record(s: Scenario, world: WorldShape): string {
-  const lines: string[] = [];
-  for (let t = 0; t < s.ticks; t++) {
-    const r = step(
-      world,
-      s.presses.filter((p) => p.at === t).map(({ at, ...wish }) => wish),
-    );
-    world = r.world;
     const { claims, fell, items, mem, seq, tick } = world;
     lines.push(canon({ events: r.events, marking: { claims, fell, items, mem, seq, tick } }));
+    views.push(viewLine(world, log));
   }
   lines.push(canon(world));
-  return `${lines.join('\n')}\n`;
+  return { lines, views };
 }
 
 /** Every golden by its path under golden/, each story recorded twice. */
@@ -104,13 +101,12 @@ function recordAll(): Map<string, string> {
     for (const file of readdirSync(join(storyDir, dir)).sort()) {
       const s = JSON.parse(readFileSync(join(storyDir, dir, file), 'utf8')) as Scenario;
       const world = loadWorld(JSON.parse(readFileSync(join(presetDir, `${s.preset}.json`), 'utf8')));
-      const [a, b] = [record(s, world), record(s, world)];
-      if (a !== b) throw new Error(`${dir}/${file}: two runs differ`);
+      const [a, b] = [play(s, world), play(s, world)];
+      if (a.lines.join('\n') !== b.lines.join('\n') || a.views.join('\n') !== b.views.join('\n'))
+        throw new Error(`${dir}/${file}: two runs differ`);
       const base = `${dir}/${file.replace(/\.json$/, '')}`;
-      out.set(`${base}.jsonl`, a);
-      const [va, vb] = [viewLines(s, world), viewLines(s, world)];
-      if (va.join('\n') !== vb.join('\n')) throw new Error(`${dir}/${file}: two view runs differ`);
-      out.set(`${base}.view.sha`, `${va.map(sha).join('\n')}\n`);
+      out.set(`${base}.jsonl`, `${a.lines.join('\n')}\n`);
+      out.set(`${base}.view.sha`, `${a.views.map(sha).join('\n')}\n`);
     }
   }
   return out;
@@ -118,12 +114,16 @@ function recordAll(): Map<string, string> {
 
 if (import.meta.main && process.argv.includes('--dump')) {
   const [name, at] = process.argv.slice(process.argv.indexOf('--dump') + 1);
+  if (!name) {
+    console.error('usage: --dump <dir>/<story> <tick>');
+    process.exit(2);
+  }
   const t = Number(at);
   const file = join(storyDir, `${name.replace(/\.json$/, '')}.json`);
   const s = JSON.parse(readFileSync(file, 'utf8')) as Scenario;
   if (!Number.isInteger(t) || t < 1 || t > s.ticks) throw new Error(`usage: --dump <dir>/<story> <tick 1..${s.ticks}>`);
   const world = loadWorld(JSON.parse(readFileSync(join(presetDir, `${s.preset}.json`), 'utf8')));
-  console.log(viewLines(s, world)[t - 1]);
+  console.log(play(s, world).views[t - 1]);
 } else if (import.meta.main) {
   const goldens = recordAll();
   if (process.argv.includes('--check')) {
