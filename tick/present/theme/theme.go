@@ -48,7 +48,7 @@ type Theme struct {
 }
 
 // Check lists every way t breaks the rules, not only the first; nil when it keeps them all. The messages are
-// checkTheme's (present.ts), plus "a status needs a glyph".
+// checkTheme's (present.ts). An empty Hue is no hue (omitempty), and checkTheme reads ” the same way.
 //  1. Coverage: every name in every set has an entry, and no entry names something else.
 //  2. Hue for status only: a hue sits on a status, or on a status-like node state (waiting, yourTurn, win, fail)
 //     with a status's hue; every hue and every status has a glyph.

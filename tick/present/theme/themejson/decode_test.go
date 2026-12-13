@@ -76,3 +76,28 @@ func TestRulesFail(t *testing.T) {
 		}
 	}
 }
+
+// Stray keys are reported sorted, so the messages match checkTheme's and do not shuffle with map order.
+func TestStrayKeysComeSorted(t *testing.T) {
+	th := sandbox(t)
+	for _, k := range []string{"zeta", "mid", "alpha", "beta", "omega"} {
+		th.Mark[k] = theme.Look{Glyph: k}
+	}
+	want := []string{"mark.alpha: not a name", "mark.beta: not a name", "mark.mid: not a name", "mark.omega: not a name", "mark.zeta: not a name"}
+	if got := theme.Check(th); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+// An empty hue is no hue (omitempty), as checkTheme reads it: a status with neither a hue nor a glyph is refused.
+func TestEmptyHueIsNoHue(t *testing.T) {
+	th := sandbox(t)
+	l := th.Status["ok"]
+	l.Hue = ""
+	th.Status["ok"] = l
+	l.Glyph = ""
+	th.Status["ok"] = l
+	if errs := theme.Check(th); !slices.Contains(errs, "status.ok: a status needs a glyph") {
+		t.Fatalf("got %v", errs)
+	}
+}
