@@ -450,7 +450,7 @@ func appendMap(b []byte, name string, m map[string]string) []byte {
 
 const hexDigits = "0123456789abcdef"
 
-// AppendString writes s as JSON.stringify does: quotes, backslashes and control bytes escaped (\b and \f as short escapes), invalid UTF-8 bytes written as
+// AppendString writes s as JSON.stringify does for well-formed UTF-8: quotes, backslashes and control bytes escaped (\b and \f as short escapes), invalid UTF-8 bytes written as
 // the escape for U+FFFD, the rest as is.
 func AppendString(b []byte, s string) []byte {
 	b = append(b, '"')

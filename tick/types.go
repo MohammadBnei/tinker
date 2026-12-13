@@ -78,7 +78,7 @@ type Marking struct {
 	Mem         map[string]int // "count|subject", "off/node"
 }
 
-// Wish is a press. Key nil takes the next free number; Set non-nil is an owner switch.
+// Wish is a press. A nil Key differs from "": nil takes the next free number, "" is a key of its own (world.ts:511-516); Set non-nil is an owner switch.
 type Wish struct {
 	Target, Actor string
 	Key           *string
@@ -104,11 +104,11 @@ type Event struct {
 	Outcome   string   // ended
 	Node      string   // claim
 	On        bool     // claim
-	Refs      []Ref    // claim
+	Refs      []Ref    // claim; always written, as [] when empty
 	Link      string   // departed
 	Arrive    int      // departed
-	Via, Past []string // departed
+	Via, Past []string // departed; always written
 	Subject   string   // revoked
 	Version   int      // revoked
-	Claims    []string // revoked
+	Claims    []string // revoked; always written
 }
