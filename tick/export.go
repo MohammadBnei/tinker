@@ -199,7 +199,8 @@ func appendRef(b []byte, r Ref) []byte {
 	return append(b, '}')
 }
 
-func appendWish(b []byte, w Wish) []byte {
+// AppendWish writes a wish as canonical JSON: actor, key and set when present, target.
+func AppendWish(b []byte, w Wish) []byte {
 	b = graph.AppendString(key(append(b, '{'), "actor"), w.Actor)
 	if w.Key != nil {
 		b = graph.AppendString(key(b, "key"), *w.Key)
@@ -256,7 +257,7 @@ func ExportEvents(es []Event) []byte {
 		switch e.T {
 		case "refused":
 			b = strconv.AppendInt(key(b, "tick"), int64(e.Tick), 10)
-			b = appendWish(key(b, "wish"), e.Wish)
+			b = AppendWish(key(b, "wish"), e.Wish)
 		case "departed":
 			b = strconv.AppendInt(key(b, "tick"), int64(e.Tick), 10)
 			b = strList(key(b, "via"), e.Via)
