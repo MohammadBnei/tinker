@@ -20,6 +20,8 @@ export interface CardInput {
   /** The screen point a thing's card hangs from, or null behind the camera. */
   screenOf(id: string): { x: number; y: number; depth: number } | null;
   labelMode: LabelMode;
+  /** The why lines the selected card carries (desktop: the side sheet then leaves them out). */
+  why?: readonly string[];
 }
 
 export interface CardsDom {
@@ -41,6 +43,7 @@ interface CardNode {
   dot: HTMLSpanElement;
   label: HTMLSpanElement;
   chip: HTMLSpanElement;
+  why: HTMLOListElement;
   /** The thing this node serves, or null while it sits on the free list. */
   id: string | null;
   /** The content the node currently shows, so it is rewritten only when that changes. */
@@ -59,6 +62,7 @@ interface Candidate extends CardItem {
   status: Status | null;
   on: boolean;
   selected: boolean;
+  why: readonly string[];
 }
 
 function hex(colour: number): string {
@@ -108,7 +112,10 @@ export function createCardsDom(
     label.className = 'card-label';
     const chip = document.createElement('span');
     chip.className = 'chip';
-    el.append(dot, label, chip);
+    const why = document.createElement('ol');
+    why.className = 'card-why';
+    why.hidden = true;
+    el.append(dot, label, chip, why);
     container.append(el);
     // A press on a card must not start an orbit on the canvas behind it; it starts the thing's drag.
     el.addEventListener('pointerdown', (event) => {
@@ -129,7 +136,7 @@ export function createCardsDom(
       event.preventDefault();
       pickFrom(el);
     });
-    const node: CardNode = { el, dot, label, chip, id: null, key: '', w: 0, h: 0 };
+    const node: CardNode = { el, dot, label, chip, why, id: null, key: '', w: 0, h: 0 };
     pool.push(node);
     free.push(node);
   }
@@ -223,13 +230,14 @@ export function createCardsDom(
           w: cached?.w || DEFAULT_W,
           h: cached?.h || DEFAULT_H,
           priority,
-          key: `${content.key}|${on}|${isSelected}|${status}`,
+          key: `${content.key}|${on}|${isSelected}|${status}|${isSelected ? (input.why ?? []).join('\n') : ''}`,
           tier,
           label: content.label,
           rule: content.rule,
           status,
           on,
           selected: isSelected,
+          why: isSelected ? (input.why ?? []) : [],
         });
       }
     }
@@ -274,6 +282,14 @@ export function createCardsDom(
       node.chip.textContent = cand.rule;
       node.el.classList.toggle('on', cand.on);
       node.el.classList.toggle('selected', cand.selected);
+      node.why.hidden = cand.why.length === 0;
+      node.why.replaceChildren(
+        ...cand.why.map((line) => {
+          const li = document.createElement('li');
+          li.textContent = line;
+          return li;
+        }),
+      );
       changed.push(node);
     }
     // One batch read for the nodes whose content changed, never a per-frame layout read.
@@ -286,7 +302,7 @@ export function createCardsDom(
     for (const card of placed) {
       const node = byId.get(card.id);
       if (!node || !shown.has(node)) continue;
-      node.el.style.transform = `translate3d(${card.x - node.w / 2}px, ${card.y - node.h}px, 0)`;
+      node.el.style.transform = `translate3d(${Math.min(Math.max(card.x - node.w / 2, 4), Math.max(4, window.innerWidth - node.w - 4))}px, ${card.y - node.h}px, 0)`;
       node.el.style.opacity = '1';
     }
     // A card that did not survive placement is hidden here, once, not shown and hidden in a frame.

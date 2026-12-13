@@ -1612,7 +1612,10 @@ function inputsOf(n: NodeView): { words: string; links: string[] } {
   return { words: words.join(', '), links: ins.map((i) => i.link) };
 }
 
+/** The why lines the map's hung card carries on desktop; the sheet leaves them out there (each fact shows once). */
+let hungWhy: string[] = [];
 function showCard(): void {
+  hungWhy = [];
   const node = picked ? vm.nodes.find((n) => n.id === picked) : undefined;
   const item = vm.items.find(isFocused);
   if (item || node) statusCard = legendCard = false;
@@ -1640,11 +1643,13 @@ function showCard(): void {
     title = `#${focus}${v > 1 ? ` · version ${v}` : ''}`;
     lines = why.lines;
     cardLinks = why.links;
+    if (!phone) [hungWhy, lines] = [lines, []];
   } else if (node && timerCard(node.id)) {
     const t = timerCard(node.id) as { lines: string[]; links: string[] };
     title = node.label;
     lines = t.lines;
     cardLinks = t.links;
+    if (!phone) [hungWhy, lines] = [lines, []];
   } else {
     // The label once; the detail holds the count once; a switch's state is its toggle button only. The items stacked
     // here are the chips below, so the detail drops their keys (its first part is the state word and the keys).
@@ -2429,7 +2434,14 @@ function loop(now: number): void {
   view.setItems(focus === undefined ? vm.items : vm.items.map((i) => ({ ...i, focused: isFocused(i) })));
   view.frame(now / 1000);
   cardScene.state.selected = vm.items.find(isFocused)?.node ?? picked ?? null;
-  cards.update({ model: cardScene, mode: 'build', sim: null, screenOf: view.screenOf, labelMode: 'selected' });
+  cards.update({
+    model: cardScene,
+    mode: 'build',
+    sim: null,
+    screenOf: view.screenOf,
+    labelMode: 'selected',
+    why: hungWhy,
+  });
   tokenCount = 0;
   const chipBoxes: Box[] = [];
   const put = (el: HTMLElement, box: Box): void => {
