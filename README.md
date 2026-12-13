@@ -48,6 +48,27 @@ wait; then pods and machines, spreading, a pinned pod, Terminating, quorum, the 
 full cluster and its services. Each step's solution is a recorded story under `scenarios/ladder/`
 (details below).
 
+## Glossary (the Go core)
+
+The Go core (`graph/`, module `git.bnei.dev/MohammadBnei/tinker`) uses these words, one meaning each (mountain
+`plan/34`):
+
+| Word | Meaning |
+| --- | --- |
+| Graph, Node, Edge | the core's data |
+| Kind | every name the Schema declares (never "Type") |
+| Schema | the kinds, as data: ends, Symmetric, Acyclic, MaxIn, Trust, Attrs |
+| Junction | a node kind that costs 0 hops on a walk |
+| A, B | an edge's two ends; an edge has no id, its identity is its kind and ends |
+| Attrs | free key-value pairs (a node's x and z are attrs the core ignores) |
+| Evidence `{Kind, Ref, Say}` | why an edge exists |
+| Trust | checked or unchecked: drawn as a mark, never a hue |
+| Status | a work outcome (ok, pending, failed, expired): owns hue |
+| Walk, Reach `{ID, Hops, Via}` | one shortest-path tree from a focus; Path reads Via |
+| Hops | distance from the focus |
+| Marking | the tick's moving state (items, claims, memory, tick) |
+| Flags | today's MARKS (unknown, stale, switch) |
+
 ## Credits and license
 
 The 3D models in `assets/models/` are CC0 1.0 (public domain): Kenney (www.kenney.nl), CreativeTrio
