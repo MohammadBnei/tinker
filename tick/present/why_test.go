@@ -259,7 +259,176 @@ func TestLadderWhy(t *testing.T) {
 	}
 	// ladder 14: pods on a ready machine no flow leaves rest there; once the way in is shut, they are stuck.
 	r = preset(t, "ladder-14", 6, map[int][]tick.Wish{0: {owner("up1", false)}})
-... (+177 lines) [see remaining: rtk proxy git show HEAD:tick/present/why_test.go | tail -n +262// story plays a scenario file's presses for ticks ticks.
+	if got := r.line(6, "web"); got != "#web is on the way from Pending to machine-2 since tick 6: let through because machine-2 online was on; an earlier way was shut because machine-1 online was off" {
+		t.Error(got)
+	}
+	r = preset(t, "ladder-14", 8, map[int][]tick.Wish{0: {owner("up1", false)}})
+	if got := r.line(8, "web"); got != "#web rests at machine-2 since tick 7" {
+		t.Error(got)
+	}
+	r = preset(t, "ladder-14", 15, map[int][]tick.Wish{0: {owner("up1", false)}, 9: {owner("up2", false)}})
+	if got := r.line(15, "web"); got != "#web is stuck at machine-2 since tick 7: no way out" {
+		t.Error(got)
+	}
+	// ladder 13: a plain term on a When of one NOT link reads as its input going off, and the card says why it let through.
+	r = preset(t, "ladder-13", 7, map[int][]tick.Wish{1: {owner("up1", false)}})
+	for tk, want := range map[int]string{
+		1: "#web rests at machine-1 since tick 0, until machine-1 online goes off",
+		// While machine-1 counts toward not ready, its facts disagree: the term keeps its own words.
+		3: "#web rests at machine-1 since tick 0, until machine-1 not ready is on",
+		// The term opened this tick: the card says it as the line does.
+		5: "#web waits at machine-1 since tick 0, may leave next tick: machine-1 online went off",
+		6: "#web is on the way from machine-1 to Pending since tick 6: let through because machine-1 online was off",
+	} {
+		if got := r.line(tk, "web"); got != want {
+			t.Errorf("tick %d: %s", tk, got)
+		}
+	}
+	// a NOT term on that When reads as its input while their facts agree.
+	r = preset(t, "ladder-13", 11, map[int][]tick.Wish{1: {owner("up1", false)}, 9: {owner("up1", true)}})
+	if got := r.line(7, "web"); got != "#web waits at Pending since tick 7, until machine-1 online is on again" {
+		t.Error(got)
+	}
+}
+
+func TestClusterWhy(t *testing.T) {
+	// cluster story 01, tick 43: the card agrees with the line once the NOT term has stopped.
+	var s struct {
+		Presses []struct {
+			At            int
+			Target, Actor string
+			Set           *bool
+		}
+	}
+	b, _ := os.ReadFile("../../scenarios/cluster/01-node-1-down.json")
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	at := map[int][]tick.Wish{}
+	for _, p := range s.Presses {
+		at[p.At] = append(at[p.At], tick.Wish{Target: p.Target, Actor: p.Actor, Set: p.Set})
+	}
+	r := preset(t, "cluster", 43, at)
+	if got := r.line(43, "prometheus-0"); got != "#prometheus-0 waits at pinned pod stuck Terminating on node-1 since tick 39, may leave next tick: node-1 NotReady (50 s) stopped" {
+		t.Error(got)
+	}
+	// quorum lost: the pods on a machine still ready rest, the ones on a machine down wait.
+	r = preset(t, "cluster", 8, map[int][]tick.Wish{0: {owner("up-n1", false), owner("up-n2", false)}})
+	if got := r.line(8, "bridge"); !strings.HasPrefix(got, "#bridge rests at node-3 since tick 0") {
+		t.Error(got)
+	}
+	if got := r.line(8, "auth"); !strings.HasPrefix(got, "#auth waits at node-2 since tick 0") {
+		t.Error(got)
+	}
+}
+
+// world builds a v5 world from nodes ("form/behaviour id extra-json") and links ("kind a b extra-json").
+func world(nodes []string, links []string) []byte {
+	var ns, ls []string
+	for _, n := range nodes {
+		f := strings.SplitN(n, " ", 3)
+		form, beh, _ := strings.Cut(f[0], "/")
+		s := "{"
+		if beh != "" {
+			s += "\"behaviour\":\"" + beh + "\","
+		}
+		s += "\"form\":\"" + form + "\",\"id\":\"" + f[1] + "\",\"label\":\"" + f[1] + "\""
+		if len(f) > 2 {
+			s += "," + f[2]
+		}
+		ns = append(ns, s+",\"x\":0,\"z\":0}")
+	}
+	for _, l := range links {
+		f := strings.SplitN(l, " ", 4)
+		sep := map[string]string{"cause": "~", "flow": ">", "wish": "!"}[f[0]]
+		s := "{\"a\":\"" + f[1] + "\",\"b\":\"" + f[2] + "\",\"id\":\"" + f[1] + sep + f[2] + "\",\"kind\":\"" + f[0] + "\""
+		if len(f) > 3 {
+			s += "," + f[3]
+		}
+		ls = append(ls, s+"}")
+	}
+	return []byte("{\"claims\":[],\"fell\":[],\"items\":[],\"links\":[" + strings.Join(ls, ",") + "],\"mem\":{},\"nodes\":[" +
+		strings.Join(ns, ",") + "],\"seq\":0,\"tick\":0,\"tickSeconds\":1,\"v\":5}")
+}
+
+func TestClaimChainForges(t *testing.T) {
+	w := world([]string{"Thing/state forge1", "Thing/state forge2", "When/any harmed"},
+		[]string{"cause forge1 harmed", "cause forge2 harmed"})
+	r := play(t, w, 3, map[int][]tick.Wish{0: {owner("forge1", true), owner("forge2", true)}})
+	m, log := r.at(3)
+	steps := ClaimChain(r.g, m, log, Entry{Node: "harmed", Tick: -1})
+	eq(t, lines(steps), []string{"harmed on at 2 by forge1, forge2", "forge1 on at 1 by owner", "forge2 on at 1 by owner"})
+	// A world node read with an item key finds the world claim (the key is dropped).
+	keyed := ClaimChain(r.g, m, log, Entry{Node: "harmed", Key: "x@1", Tick: -1})
+	eq(t, lines(keyed), lines(steps))
+	card := WhyCard(r.g, m, log, Entry{Node: "harmed", Tick: -1}, map[string]string{"forge1": "the north forge"})
+	eq(t, card.Lines, []string{
+		"harmed went on at tick 2, because of the north forge and forge2",
+		"the north forge went on at tick 1: you switched it",
+		"forge2 went on at tick 1: you switched it",
+	})
+	eq(t, card.Links, []string{"forge1~harmed", "forge2~harmed"})
+	// why B is NOT harmed: the never-on branch, its inputs off.
+	r = play(t, w, 2, nil)
+	m, log = r.at(2)
+	steps = ClaimChain(r.g, m, log, Entry{Node: "harmed", Tick: -1})
+	eq(t, lines(steps), []string{"harmed never on: forge1, forge2 off", "forge1 never on", "forge2 never on"})
+	if !steps[0].Never || len(steps[0].Missing) != 2 {
+		t.Errorf("never step: %+v", steps[0])
+	}
+}
+
+func TestCanNeverLeave(t *testing.T) {
+	never := func(r *run, tk int, subject string) bool {
+		return strings.HasSuffix(r.line(tk, subject), "; it can never leave")
+	}
+	// An item behind its own latched !d can never leave once its timer ran.
+	latch := world([]string{"Thing you", "Thing/press src", "Thing a \"params\":{\"delay\":2}", "Thing/state d", "Thing out \"outcome\":\"win\""},
+		[]string{"wish you src", "flow src a", "cause a d", "flow a out \"when\":[\"!d\"]"})
+	x := map[int][]tick.Wish{0: {{Target: "src", Actor: "you", Key: ks("x")}}}
+	if r := play(t, latch, 2, x); never(r, 2, "x") {
+		t.Error("its timer runs")
+	}
+	r := play(t, latch, 5, x)
+	if got := r.line(5, "x"); got != "#x waits at a since tick 2, until d stops; it can never leave" {
+		t.Error(got)
+	}
+	// room ever: p fills b (capacity 1); q waits at src for room in b.
+	full := func(drain bool, guard string) *run {
+		links := []string{"wish you src", "flow src b"}
+		if drain {
+			links = append(links, "flow b c \"when\":[\""+guard+"\"]")
+		}
+		w := world([]string{"Thing you", "Thing/press src", "Store/queue b \"params\":{\"capacity\":1}", "Thing c \"outcome\":\"win\"", "Thing/state g", "When/any dead"}, links)
+		press := func(k string) []tick.Wish { return []tick.Wish{{Target: "src", Actor: "you", Key: ks(k)}} }
+		return play(t, w, 3, map[int][]tick.Wish{0: press("p"), 1: press("q")})
+	}
+	if r := full(false, ""); !never(r, 3, "q") {
+		t.Error("a full place that never drains")
+	}
+	// b drains through dead (an any with no input: it can never go on). An out-flow is not a drain on its own.
+	if r := full(true, "dead"); !never(r, 3, "q") || !never(r, 3, "p") {
+		t.Error("a drain through a guard that can never open")
+	}
+	// b drains through g, a world state the owner may switch: it could open, so q and p could leave.
+	if r := full(true, "g"); never(r, 3, "q") || never(r, 3, "p") {
+		t.Error("a drain through a guard that could open")
+	}
+}
+
+// A never-switched ring of two claims ends, however late the tick: the walk marks each node(key) once.
+func TestClaimChainRing(t *testing.T) {
+	w := world([]string{"Thing/state a", "Thing/state b"}, []string{"cause a b", "cause b a"})
+	r := play(t, w, 3, nil)
+	m, log := r.at(3)
+	m.Tick = 10000
+	steps := ClaimChain(r.g, m, log, Entry{Node: "a", Tick: -1})
+	if len(steps) != 2 || !steps[0].Never || !steps[1].Never {
+		t.Errorf("ring: %v", lines(steps))
+	}
+}
+
+// story plays a scenario file's presses for ticks ticks.
 func story(t *testing.T, path string, ticks int) *run {
 	t.Helper()
 	var s struct {
@@ -344,9 +513,6 @@ func TestTermOpensCards(t *testing.T) {
 		t.Error(got)
 	}
 }
-
-
-]
 
 // A node with no label is named by its id (present.ts labelIn). tick.Check demands a label, so the label is
 // dropped from a loaded graph.
