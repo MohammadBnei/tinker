@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { LADDER_PRESETS } from './ladder';
 import { whyChain } from './present';
 import {
+  type Allow,
   baseline,
   blockers,
   EVENT_KINDS,
@@ -370,9 +371,9 @@ describe('eventLine (the Events table)', () => {
         t: 'refused',
         tick: 2,
         wish: { target: 'down-n1', actor: 'kwatch', set: true },
-        reason: 'only the owner switches a state',
+        reason: 'frozen',
       },
-      '2 refused down-n1: only the owner switches a state',
+      '2 refused down-n1: frozen',
     ],
     [
       {
@@ -459,12 +460,13 @@ describe('eventLine (the Events table)', () => {
 });
 
 /** Plays `world` for `ticks` steps; `at` is the tick a wish is made (it is taken in at at + 1). */
-function lines(world: WorldShape, ticks: number, wishes: (Wish & { at: number })[] = []): string[] {
+function lines(world: WorldShape, ticks: number, wishes: (Wish & { at: number })[] = [], allow?: Allow): string[] {
   const out: string[] = [];
   for (let t = 0; t < ticks; t++) {
     const r = step(
       world,
       wishes.filter((w) => w.at === t).map(({ at, ...w }) => w),
+      allow,
     );
     world = r.world;
     out.push(...r.events.map(eventLine));
@@ -507,6 +509,27 @@ const TOY: WorldShape = (() => {
   return r.world;
 })();
 
+describe('step: everyone switches, the allow hook', () => {
+  const set = (target: string, actor: string, on: boolean) => ({ at: 0, target, actor, set: on });
+  test('a non-owner switch takes and is logged by its actor; contradictions resolve by actor order', () => {
+    expect(lines(CLUSTER, 1, [set('up-n1', 'kwatch', false)])).toEqual(['1 up-n1 off by kwatch']);
+    expect(lines(CLUSTER, 1, [set('up-n1', 'b', false), set('up-n1', 'a', true), set('up-n1', 'c', false)])).toEqual([
+      '1 up-n1 off by c',
+    ]);
+  });
+  test('allow runs first, before the engine rules', () => {
+    const deny: Allow = (w) => (w.actor === OWNER ? '' : `${w.actor} may not`);
+    expect(
+      lines(
+        CLUSTER,
+        1,
+        [set('notready-n1', 'kwatch', true), set('up-n1', 'kwatch', false), set('up-n1', OWNER, false)],
+        deny,
+      ),
+    ).toEqual(['1 refused notready-n1: kwatch may not', '1 refused up-n1: kwatch may not', '1 up-n1 off by owner']);
+  });
+});
+
 describe('step: Ingest and Derive (PR 2a)', () => {
   test('the owner switch refusals, in their order, and a switch that changes nothing logs nothing', () => {
     const at = 0;
@@ -514,14 +537,12 @@ describe('step: Ingest and Derive (PR 2a)', () => {
       lines(CLUSTER, 1, [
         { at, target: 'notready-n1', actor: OWNER, set: true },
         { at, target: 'pending', actor: OWNER, set: true },
-        { at, target: 'up-n1', actor: 'kwatch', set: false },
         { at, target: 'up-n2', actor: OWNER },
         { at, target: 'up-n3', actor: OWNER, set: true },
       ]),
     ).toEqual([
       '1 refused notready-n1: notready-n1 is derived; switch a state',
       '1 refused pending: pending is not a state',
-      '1 refused up-n1: only the owner switches a state',
       '1 refused up-n2: up-n2 is a state: say set',
     ]);
     expect(lines(FLEET_AT_PR, 1, [{ at, target: 'approved', actor: OWNER, set: true }])).toEqual([

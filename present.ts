@@ -1314,12 +1314,13 @@ export function whyCard(
     lines.push(line);
   }
 
-  /** A ref `r` that switched `at`, in words; the owner switched a state, and pressed anything else. */
+  /** A ref `r` that switched `at`, in words; an actor switched a state, and pressed anything else. */
   const refName = (r: Ref, at: string): string => {
     if (r.node === '') return 'its item ended';
-    if (r.node === OWNER) return byId.get(at)?.behaviour === 'state' ? 'you switched it' : 'you pressed it';
+    const state = byId.get(at)?.behaviour === 'state';
+    if (r.node === OWNER) return state ? 'you switched it' : 'you pressed it';
     const n = byId.get(r.node);
-    if (!n || (isActor(world, r.node) && !told(n))) return `${name(r.node)} pressed it`;
+    if (!n || (isActor(world, r.node) && !told(n))) return `${name(r.node)} ${state ? 'switched' : 'pressed'} it`;
     if (!told(n)) return `${r.key ? chip(r.key) : 'an item'} sat at ${name(r.node)}`;
     return `${name(r.node)}${whose(r.key)}`;
   };

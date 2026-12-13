@@ -723,6 +723,10 @@ describe('the display (PR 6)', () => {
       'node-1 NotReady (50 s) went on at tick 7, because node-1 online went off',
       'node-1 online went off at tick 2: you switched it',
     ]);
+    const kw = play({ preset: 'cluster', ticks: 41, presses: [{ ...presses[0], actor: 'kwatch' }] });
+    expect(whyCard(kw.worlds[41], kw.logs.flat(), { node: 'up-n1' }).lines).toEqual([
+      'node-1 online went off at tick 2: kwatch switched it',
+    ]);
     const back = play({ preset: 'cluster', ticks: 44, presses: [...presses, { ...presses[0], at: 41, set: true }] });
     expect(whyCard(back.worlds[44], back.logs.flat(), { node: 'notready-n1' }).lines[0]).toBe(
       'node-1 NotReady (50 s) went off at tick 43, because node-1 online went on',

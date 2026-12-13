@@ -431,7 +431,18 @@ export function blockers(world: WorldShape, item: Item): Blocker[] {
  * them and drops their key's claims `by ended`), place claims feed causes, Route moves parked items (a `bump`
  * flow raises the version) and Revoke drops the claims of every key a push or a bump replaced.
  */
-export function step(world: WorldShape, wishes: readonly Wish[]): { world: WorldShape; events: WorldEvent[] } {
+/**
+ * A host's check of one wish, run first, before any engine rule. '' allows it; any other text refuses it and step logs
+ * {refused, reason} like an engine refusal. Pure. Edits get no hook (the host checks before it calls); a freeze is the
+ * host's rule too. Switches that contradict in one tick resolve by actor order: the last wins.
+ */
+export type Allow = (wish: Wish) => string;
+
+export function step(
+  world: WorldShape,
+  wishes: readonly Wish[],
+  allow?: Allow,
+): { world: WorldShape; events: WorldEvent[] } {
   const t = world.tick + 1;
   const events: WorldEvent[] = [];
   const byId = new Map(world.nodes.map((n) => [n.id, n]));
@@ -471,14 +482,20 @@ export function step(world: WorldShape, wishes: readonly Wish[]): { world: World
 
   // 1. Ingest: wishes in (target, key, actor) order, each checked against the world at the end of t-1.
   const switches = new Map<string, boolean>(); // world state -> on, this tick
+  const switchers = new Map<string, string>(); // world state -> the actor who switched it
   const grants = new Map<string, string>(); // `${button}|${key}` -> the actor whose press was granted
   for (const wish of [...wishes].sort(byWish)) {
     const refuse = (reason: string): void => {
       events.push({ t: 'refused', tick: t, wish, reason });
     };
+    const host = allow?.(wish);
+    if (host) {
+      refuse(host);
+      continue;
+    }
     const target = byId.get(wish.target);
     if (wish.set !== undefined) {
-      // An owner switch (R6): no wish link, no authority, no key.
+      // A switch (R6): no wish link, no authority, no key.
       if (!target || !switchable(world, target.id, scope))
         refuse(
           target?.form === 'When'
@@ -487,9 +504,9 @@ export function step(world: WorldShape, wishes: readonly Wish[]): { world: World
               ? `${wish.target} is not a state`
               : `${wish.target} is an item's state`,
         );
-      else if (wish.actor !== OWNER) refuse('only the owner switches a state');
       else if (world.claims.some((c) => c.node === target.id && c.key === '') !== wish.set) {
         switches.set(target.id, wish.set);
+        switchers.set(target.id, wish.actor);
       }
       continue;
     }
@@ -638,7 +655,7 @@ export function step(world: WorldShape, wishes: readonly Wish[]): { world: World
         const sw = switches.get(n.id);
         if (sw !== undefined) {
           on = sw;
-          by = [actor(OWNER)];
+          by = [actor(switchers.get(n.id) as string)];
         } else if (was) on = true;
         else {
           const set = ins.filter((l) => read(l.a, key) !== undefined);
