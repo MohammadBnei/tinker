@@ -1,0 +1,102 @@
+{
+  "name": "okabe-ito",
+  "background": "#0b0f14",
+  "status": {
+    "ok": {
+      "hue": "#0072b2",
+      "glyph": "✓"
+    },
+    "pending": {
+      "hue": "#e69f00",
+      "glyph": "⧗"
+    },
+    "failed": {
+      "hue": "#d55e00",
+      "glyph": "✕"
+    },
+    "expired": {
+      "hue": "#999999",
+      "glyph": "–"
+    }
+  },
+  "nodeState": {
+    "idle": {},
+    "held": {
+      "glyph": "◆"
+    },
+    "waiting": {
+      "hue": "#e69f00",
+      "glyph": "⧗"
+    },
+    "yourTurn": {
+      "hue": "#e69f00",
+      "glyph": "▶"
+    },
+    "win": {
+      "hue": "#0072b2",
+      "glyph": "✓"
+    },
+    "fail": {
+      "hue": "#d55e00",
+      "glyph": "✕"
+    }
+  },
+  "form": {
+    "Thing": {
+      "shape": "orb"
+    },
+    "Store": {
+      "shape": "slab"
+    },
+    "When": {
+      "shape": "cube"
+    }
+  },
+  "behaviour": {
+    "plain": {},
+    "press": {},
+    "state": {},
+    "queue": {},
+    "any": {},
+    "all": {},
+    "clock": {},
+    "count": {},
+    "wait": {}
+  },
+  "mark": {
+    "unknown": {
+      "shape": "hollow"
+    },
+    "stale": {
+      "shape": "hatch"
+    },
+    "switch": {
+      "glyph": "⏻"
+    }
+  },
+  "link": {
+    "flow": {
+      "texture": "solid",
+      "arrow": true
+    },
+    "cause": {
+      "texture": "dashed",
+      "arrow": true
+    },
+    "wish": {
+      "texture": "dotted",
+      "arrow": true
+    }
+  },
+  "key": {
+    "slot1": "#e8e4f0",
+    "slot2": "#c2cbb8",
+    "slot3": "#a39fb5",
+    "slot4": "#7f8c8a"
+  },
+  "skins": {
+    "wait": "stopwatch",
+    "clock": "clock",
+    "queue": "stack"
+  }
+}

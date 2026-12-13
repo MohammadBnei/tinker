@@ -2,6 +2,8 @@
 // every rule; it gives the same looks the page drew before it existed; each rule catches what it is for.
 
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { LADDER_PRESETS } from './ladder';
 import { checkTheme, KEY_SLOTS, keySlot, NODE_STATES, present, type Theme } from './present';
 import {
@@ -34,6 +36,11 @@ const variant = (edit: (t: Theme) => void): Theme => {
 };
 
 describe('the sandbox theme', () => {
+  test('is the Go fixture (bun tick/present/theme/testdata/record.ts)', () => {
+    const file = join(import.meta.dir, 'tick/present/theme/testdata/sandbox.json');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(SANDBOX_THEME);
+  });
+
   test('keeps every rule, alone and against every preset', () => {
     expect(checkTheme(SANDBOX_THEME)).toEqual([]);
     for (const world of Object.values(WORLD_PRESETS)) expect(checkTheme(themeFor(world), world)).toEqual([]);
