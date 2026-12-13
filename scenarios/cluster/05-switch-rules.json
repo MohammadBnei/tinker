@@ -1,14 +1,8 @@
 {
-  "row": "only the owner switches, a derived When is refused, a no-op switch logs nothing; node-3 down at 3: quorum holds (2 of 3), bridge passes the full node-1 to node-2",
+  "row": "a derived When is refused, a no-op switch logs nothing; node-3 down at 3: quorum holds (2 of 3), bridge passes the full node-1 to node-2",
   "preset": "cluster",
   "ticks": 42,
   "presses": [
-    {
-      "at": 1,
-      "target": "up-n1",
-      "actor": "kwatch",
-      "set": false
-    },
     {
       "at": 1,
       "target": "notready-n1",
@@ -30,7 +24,6 @@
   ],
   "events": [
     "2 refused notready-n1: notready-n1 is derived; switch a state",
-    "2 refused up-n1: only the owner switches a state",
     "4 up-n3 off by owner",
     "9 notready-n3 on by up-n3@4",
     "39 evict-n3 on by notready-n3@9",

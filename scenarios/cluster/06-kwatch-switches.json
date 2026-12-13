@@ -1,0 +1,20 @@
+{
+  "row": "a non-owner switches: kwatch takes node-1 down at 1 and back at 3 (before NotReady at 5 s), so nothing moves; why says kwatch switched it",
+  "preset": "cluster",
+  "ticks": 8,
+  "presses": [
+    {
+      "at": 1,
+      "target": "up-n1",
+      "actor": "kwatch",
+      "set": false
+    },
+    {
+      "at": 3,
+      "target": "up-n1",
+      "actor": "kwatch",
+      "set": true
+    }
+  ],
+  "events": ["2 up-n1 off by kwatch", "4 up-n1 on by kwatch"]
+}
