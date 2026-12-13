@@ -12,9 +12,9 @@ var (
 	memberNames  = []string{"Thing", "Store", "When", "Block"}
 )
 
-// Schema is the corpus as a graph vocabulary: five node kinds and six edge kinds. It states what a schema can (the sign
-// names, a wish into a Thing, one parent per kind, acyclic Blocks, the attrs each kind carries). Validate states the rest
-// and keeps validate.ts's codes; Graph is a second opinion, stricter in two places (see Validate).
+// Schema is the corpus vocabulary only: five node kinds and six edge kinds, the attrs each carries and the kinds each
+// edge joins. Validate owns every rule (wish targets, one parent, acyclic Blocks); Graph is the A3 projection of a corpus
+// over this vocabulary.
 var Schema = graph.Schema{
 	Name: "corpus",
 	Nodes: []graph.NodeKind{
@@ -27,10 +27,10 @@ var Schema = graph.Schema{
 	Edges: []graph.EdgeKind{
 		{Name: "cause", A: elementNames, B: elementNames, Attrs: linkAttrs},
 		{Name: "flow", A: elementNames, B: elementNames, Attrs: linkAttrs},
-		{Name: "wish", A: elementNames, B: []string{"Thing"}, Attrs: linkAttrs},
+		{Name: "wish", A: elementNames, B: elementNames, Attrs: linkAttrs},
 		{Name: "related", A: elementNames, B: elementNames, Symmetric: true, Attrs: linkAttrs},
-		{Name: "in-zone", A: []string{"Zone"}, B: memberNames, MaxIn: 1},
-		{Name: "in-block", A: []string{"Block"}, B: memberNames, MaxIn: 1, Acyclic: true},
+		{Name: "in-zone", A: []string{"Zone"}, B: memberNames},
+		{Name: "in-block", A: []string{"Block"}, B: memberNames},
 	},
 }
 
