@@ -1,6 +1,7 @@
 // The tick core as TinyGo wasm (cmd/tinkerwasm, built by dev/wasm.sh into assets/tinker.wasm): the page's one door to
 // the engine. In is a tagged binary value (the writer below; its reader is cmd/tinkerwasm/wire.go); Out is the canonical
-// JSON the core writes, read with JSON.parse. Every job returns a code: 0 ok, 1 refused (Out is why), 2 panic (the
+// JSON the core writes, read with JSON.parse. The wire is not JSON-identical for -0, NaN/Infinity (refused) and toJSON
+// (ignored); nothing in WorldShape or Wish carries them. Every job returns a code: 0 ok, 1 refused (Out is why), 2 panic (the
 // engine is then dead: never a silent fallback). A page imports the file like the glbs:
 //   import wasmUrl from './assets/tinker.wasm' with { type: 'file' };  const engine = await loadEngine(wasmUrl);
 
@@ -125,7 +126,8 @@ function start(ex: Exports): Engine {
   const call = (job: 'load' | 'step' | 'world' | 'words' | 'view' | 'why' | 'reset', input?: Uint8Array): string => {
     if (dead) throw new Error('tinker engine is dead after a panic');
     const bytes = input ?? new Uint8Array(0);
-    new Uint8Array(ex.memory.buffer, ex.in(bytes.length), bytes.length).set(bytes);
+    const at = ex.in(bytes.length); // in() may grow the memory, so the view is taken after it (a grown memory detaches the old buffer)
+    new Uint8Array(ex.memory.buffer, at, bytes.length).set(bytes);
     const code = ex[job]();
     const text = dec.decode(new Uint8Array(ex.memory.buffer, ex.out(), ex.outlen()).slice());
     if (code === 2) dead = true;

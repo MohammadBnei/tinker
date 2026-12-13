@@ -49,6 +49,21 @@ describe('the wasm bridge', () => {
     expect(() => e.view('é')).not.toThrow();
   });
 
+  test('a large input grows the memory before the view is taken', () => {
+    const e = engineFrom(bytes);
+    e.load(JSON.parse(readFileSync(join(dir, 'one-item.json'), 'utf8')));
+    expect(() => e.words({ big: 'x'.repeat(20 << 20) })).not.toThrow();
+  });
+
+  test('a switch step: set true and set false change the world', () => {
+    const e = engineFrom(bytes);
+    e.load(JSON.parse(readFileSync(join(dir, 'ladder-7.json'), 'utf8')));
+    for (const set of [true, false]) {
+      const ev = e.step([{ target: 'switch', actor: 'owner', set }]);
+      expect(ev.some((x) => x.t === 'claim' && x.on === set)).toBe(true);
+    }
+  });
+
   test('the wire writer: tags and little-endian', () => {
     expect([...wire(null)]).toEqual([0]);
     expect([...wire([true, false])]).toEqual([5, 2, 0, 0, 0, 2, 1]);
