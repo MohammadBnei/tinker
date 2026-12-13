@@ -46,5 +46,16 @@
         "ac-up on at 13 by owner"
       ]
     }
+  },
+  "view": {
+    "3": {
+      "fill": {
+        "ac-rule": [
+          1,
+          3
+        ]
+      },
+      "status": "AuthDown held 30 s 1 of 3 ticks"
+    }
   }
 }

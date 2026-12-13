@@ -24,7 +24,17 @@ type viewStory struct {
 		Key    *string
 		Set    *bool
 	}
-	Why map[string]map[string][]string // tick -> subject -> the story's why lines
+	Why  map[string]map[string][]string // tick -> subject -> the story's why lines
+	View map[string]viewWant            // tick -> what the view must carry (only what the story names)
+}
+
+// viewWant pins a few fields of one tick's view, never the whole view (plan/16: no world snapshots): the wait and
+// delay fills [k, n], the gate exit order per link id, the status line and a node's detail text.
+type viewWant struct {
+	Fill   map[string][2]int
+	Order  map[string]int
+	Status string
+	Detail map[string]string
 }
 
 // viewLine is one line per tick: chain and why for every item, ended ones too, and the view, keys sorted.
@@ -84,6 +94,29 @@ func playViews(t *testing.T, s viewStory) [][]byte {
 		m, es = tick.Step(g, m, wishes, nil)
 		log = append(log, es...)
 		out = append(out, viewLine(g, m, log))
+		if w, ok := s.View[strconv.Itoa(tk+1)]; ok {
+			v := Present(g, m, log, Opts{})
+			for id, f := range w.Fill {
+				if v.Fill[id] != f {
+					t.Errorf("%s tick %d fill %s: got %v, want %v", s.Preset, tk+1, id, v.Fill[id], f)
+				}
+			}
+			for id, o := range w.Order {
+				if v.Order[id] != o {
+					t.Errorf("%s tick %d order %s: got %d, want %d", s.Preset, tk+1, id, v.Order[id], o)
+				}
+			}
+			if w.Status != "" && v.Status != w.Status {
+				t.Errorf("%s tick %d status: got %q, want %q", s.Preset, tk+1, v.Status, w.Status)
+			}
+			for id, d := range w.Detail {
+				for _, n := range v.Nodes {
+					if n.ID == id && n.Detail != d {
+						t.Errorf("%s tick %d detail %s: got %q, want %q", s.Preset, tk+1, id, n.Detail, d)
+					}
+				}
+			}
+		}
 		for subject, want := range s.Why[strconv.Itoa(tk+1)] {
 			var got []string
 			for _, st := range WhyChain(g, m, log, subject) {

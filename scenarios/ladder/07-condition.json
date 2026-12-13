@@ -29,5 +29,13 @@
     "6": {
       "1": ["#1 at end since 6, from hall at 5 via lamp", "lamp on at 4 by switch", "switch on at 3 by owner"]
     }
+  },
+  "view": {
+    "4": {
+      "status": "#1 may leave dark hall next tick: lamp lit is on",
+      "detail": {
+        "hall": "waiting #1, may leave next tick: lamp lit is on"
+      }
+    }
   }
 }

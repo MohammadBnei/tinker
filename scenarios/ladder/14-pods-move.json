@@ -21,5 +21,13 @@
     "7 web@1 departs pending>m2",
     "8 db@1 at m2",
     "8 web@1 at m2"
-  ]
+  ],
+  "view": {
+    "1": {
+      "order": {
+        "pending>m1": 1,
+        "pending>m2": 2
+      }
+    }
+  }
 }

@@ -29,5 +29,24 @@
     "6": {
       "1": ["#1 at end since 6, from b at 5 via warm", "warm on at 4 by heater@1", "heater on at 1 by owner"]
     }
+  },
+  "view": {
+    "2": {
+      "status": "warm 2 of 3 ticks"
+    },
+    "3": {
+      "fill": {
+        "warm": [
+          3,
+          3
+        ]
+      },
+      "detail": {
+        "warm": "waiting, 3 of 3"
+      }
+    },
+    "4": {
+      "status": "#1 may leave B next tick: warm is on"
+    }
   }
 }

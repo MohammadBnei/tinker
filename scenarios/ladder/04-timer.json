@@ -16,5 +16,19 @@
     "5 1@1 departs oven>end",
     "6 1@1 at end",
     "6 1@1 ended win"
-  ]
+  ],
+  "view": {
+    "3": {
+      "fill": {
+        "oven": [
+          2,
+          3
+        ]
+      },
+      "status": "#1 in oven (2 of 3)",
+      "detail": {
+        "oven": "waiting #1, 2 of 3"
+      }
+    }
+  }
 }
