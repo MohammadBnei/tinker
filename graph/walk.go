@@ -5,7 +5,8 @@ import "sort"
 // Walk is a 0-1 breadth-first search from from over g's edges, followed in both directions. follow nil takes every
 // edge, else only the edges it accepts. Entering a junction node costs 0 hops, any other node 1. It returns the
 // nodes with Hops <= max, sorted by (Hops, ID), the focus first; each node's Via is the smallest-id node it can be
-// reached from on a shortest path. An unknown from returns nil.
+// reached from on a shortest path; among adjacent junctions at one hop count, Via is the node each was first
+// reached from, so Path never loops. An unknown from, or max < 0, returns nil.
 func Walk(g *Graph, from string, max int, follow func(Edge) bool) []Reach {
 	if _, ok := g.Node(from); !ok || max < 0 {
 		return nil
@@ -53,9 +54,6 @@ func Walk(g *Graph, from string, max int, follow func(Edge) bool) []Reach {
 			// Entering a plain node from the previous level costs 1; junctions wait for the closure below.
 			for _, u := range prev {
 				offer(u)
-			}
-			if h > max {
-				break
 			}
 			for _, v := range sortedKeys(cand) {
 				if !junction(v) {

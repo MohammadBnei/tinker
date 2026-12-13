@@ -78,11 +78,37 @@ func TestWalkTieBreak(t *testing.T) {
 	if got[3].ID != "z" || got[3].Via != "b" {
 		t.Fatalf("got %v", got)
 	}
+	// a tie between a word and a junction's sense: the smaller settled neighbour wins
+	g = walkGraph("f:word m:word a:sense x:word", "f-m", "m-a", "m-x", "a-x")
+	want := []Reach{{"f", 0, ""}, {"a", 1, "m"}, {"m", 1, "f"}, {"x", 2, "a"}}
+	if got := Walk(g, "f", 9, nil); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
 	// two junctions side by side, both reached through a larger-id word: no Via cycle
 	g = walkGraph("w:word j1:sense j2:sense f:word", "f-w", "w-j1", "w-j2", "j1-j2")
 	r := Walk(g, "f", 9, nil)
 	if p := Path(r, "j2"); p[0] != "f" || len(p) != 4 {
 		t.Fatalf("path %v from %v", p, r)
+	}
+}
+
+func TestWalkJunctionEdges(t *testing.T) {
+	// a junction sorting before the focus: the focus stays first
+	g := walkGraph("z:word a:sense w:word", "z-a", "a-w")
+	want := []Reach{{"z", 0, ""}, {"a", 0, "z"}, {"w", 1, "a"}}
+	if got := Walk(g, "z", 9, nil); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	// follow rejects the junction's far edge
+	got := Walk(g, "z", 9, func(e Edge) bool { return e.B != "w" })
+	if want := []Reach{{"z", 0, ""}, {"a", 0, "z"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	// a junction as the focus
+	g = walkGraph("w1:word s:sense w2:word", "w1-s", "s-w2")
+	want = []Reach{{"s", 0, ""}, {"w1", 1, "s"}, {"w2", 1, "s"}}
+	if got := Walk(g, "s", 9, nil); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
 	}
 }
 
