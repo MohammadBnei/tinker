@@ -172,6 +172,26 @@ describe('checkTheme', () => {
     ]);
   });
 
+  test('a status needs a glyph or a hue; an empty hue is no hue; stray keys come sorted', () => {
+    const t = variant((t) => {
+      t.status.ok.glyph = undefined;
+      t.status.ok.hue = undefined;
+      t.status.failed.hue = '';
+      t.status.failed.glyph = undefined;
+      (t.mark as Record<string, object>).zeta = { glyph: 'z' };
+      (t.mark as Record<string, object>).alpha = { glyph: 'a' };
+    });
+    expect(checkTheme(t).filter((e) => !e.includes('contrast') && !e.includes('deuteranopia'))).toEqual([
+      'mark.alpha: not a name',
+      'mark.zeta: not a name',
+      'status.ok: a status needs a glyph',
+      'status.failed: a status needs a glyph',
+      // the emptied hues no longer back these status-like node states
+      'nodeState.win: a hue only on a status (or a status-like node state, with a status hue)',
+      'nodeState.fail: a hue only on a status (or a status-like node state, with a status hue)',
+    ]);
+  });
+
   test('deuteranopia: status and key hues stay apart; status hues keep contrast', () => {
     // An olive key reads as the failed vermillion to a deuteranope. A dark grey expired is a neutral (its glyph
     // tells it apart), so only its contrast fails.

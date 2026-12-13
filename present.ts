@@ -1492,21 +1492,23 @@ export function checkTheme(theme: Theme, world?: WorldShape): string[] {
   ];
   for (const [set, names, entries] of sets) {
     for (const name of names) if (!(name in entries)) errors.push(`${set}.${name}: missing`);
-    for (const name of Object.keys(entries)) if (!names.includes(name)) errors.push(`${set}.${name}: not a name`);
+    for (const name of Object.keys(entries).sort())
+      if (!names.includes(name)) errors.push(`${set}.${name}: not a name`); // sorted, as Go does
   }
 
-  const statusHues = STATUSES.map((s) => theme.status[s]?.hue).filter((h): h is string => h !== undefined);
+  const statusHues = STATUSES.map((s) => theme.status[s]?.hue).filter((h): h is string => !!h); // '' reads as absent, as in Go
   for (const [set, names, entries] of sets.slice(0, 5) as [string, readonly string[], Record<string, Look>][]) {
     const glyphs = new Map<string, string>();
     for (const name of names) {
       const look = entries[name];
       if (!look) continue;
-      if (look.hue !== undefined) {
+      if (look.hue) {
         if (!HEX.test(look.hue)) errors.push(`${set}.${name}: hue ${look.hue} is not #rrggbb`);
         if (set !== 'status' && !(set === 'nodeState' && STATUS_LIKE.has(name) && statusHues.includes(look.hue)))
           errors.push(`${set}.${name}: a hue only on a status (or a status-like node state, with a status hue)`);
         if (!look.glyph) errors.push(`${set}.${name}: a hue needs a glyph`);
       }
+      if (set === 'status' && !look.glyph && !look.hue) errors.push(`status.${name}: a status needs a glyph`);
       if (!look.glyph) continue;
       const other = glyphs.get(look.glyph);
       if (other) errors.push(`${set}.${name}: glyph ${look.glyph} is also ${other}'s`);
