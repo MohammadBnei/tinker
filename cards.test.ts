@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARD_PRIORITY, type CardItem, placeCards, tierOf } from './cards';
+import { CARD_PRIORITY, type CardItem, placeCards, placeClear, tierOf } from './cards';
 
 const VIEW = { w: 1440, h: 900 };
 
@@ -66,5 +66,21 @@ describe('tierOf', () => {
     expect(tierOf(109.999)).toBe('label');
     expect(tierOf(110)).toBe('none');
     expect(tierOf(500)).toBe('none');
+  });
+});
+
+describe('placeClear', () => {
+  const vp = { w: 1000, h: 800 };
+  const size = { w: 100, h: 40 };
+  const bar = { left: 0, right: 1000, top: 0, bottom: 60 };
+  test('above its anchor when clear', () => {
+    expect(placeClear({ x: 500, y: 300 }, size, vp, [bar])).toEqual({ left: 450, top: 260, hung: true });
+  });
+  test('moves beside the anchor off a panel, and stays on screen', () => {
+    const p = placeClear({ x: 500, y: 70 }, size, vp, [bar]);
+    expect(p.hung).toBe(false);
+    expect(p.top).toBeGreaterThan(60);
+    const edge = placeClear({ x: 990, y: 400 }, size, vp, [{ left: 900, right: 1000, top: 300, bottom: 420 }]);
+    expect(edge.left + size.w).toBeLessThanOrEqual(vp.w);
   });
 });

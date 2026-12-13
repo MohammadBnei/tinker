@@ -43,7 +43,7 @@ export const TIER_FULL_DEPTH = 45;
 /** `label` below this depth; beyond it, `none`. */
 export const TIER_LABEL_DEPTH = 110;
 
-interface Rect {
+export interface Rect {
   left: number;
   right: number;
   top: number;
@@ -94,6 +94,35 @@ export function placeCards(items: CardItem[], viewport: Viewport, cap: number): 
     placed.push({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, depth: it.depth, priority: it.priority });
   }
   return placed;
+}
+
+/**
+ * Where a card's rectangle goes: above its anchor, else beside it, else below, the first that stays on screen and
+ * clear of every `avoid` rectangle (the panels over the map). `hung` is true when it sits where it hangs from.
+ */
+export function placeClear(
+  at: { x: number; y: number },
+  size: { w: number; h: number },
+  vp: Viewport,
+  avoid: readonly Rect[],
+): { left: number; top: number; hung: boolean } {
+  const M = 4;
+  const tries = [
+    [at.x - size.w / 2, at.y - size.h],
+    [at.x + 40, at.y - size.h / 2],
+    [at.x - size.w - 40, at.y - size.h / 2],
+    [at.x - size.w / 2, at.y + 28],
+  ];
+  let first: { left: number; top: number; hung: boolean } | undefined;
+  for (const [i, [l, t]] of tries.entries()) {
+    const left = Math.min(Math.max(l, M), Math.max(M, vp.w - size.w - M));
+    const top = Math.min(Math.max(t, M), Math.max(M, vp.h - size.h - M));
+    const p = { left, top, hung: i === 0 && top === t };
+    first ??= p;
+    const r = { left, right: left + size.w, top, bottom: top + size.h };
+    if (!avoid.some((a) => overlaps(r, a))) return p;
+  }
+  return { ...(first as { left: number; top: number }), hung: false }; // ponytail: no clear spot: stay above, clamped
 }
 
 /** The detail a card shows at a distance: `full` below 45 units, `label` below 110, else `none`. */
