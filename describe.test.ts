@@ -6,6 +6,7 @@ import type { Claim, Corpus } from './lexicon';
 
 const dir = join(import.meta.dir, 'corpus');
 const corpora = readdirSync(dir)
+  .filter((fileName) => fileName.endsWith('.json'))
   .sort()
   .map((fileName) => JSON.parse(readFileSync(join(dir, fileName), 'utf8')) as Corpus);
 const deploy = corpora.find((corpus) => corpus.name === 'deploy-pipeline') as Corpus;
