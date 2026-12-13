@@ -250,6 +250,21 @@
         max-width: 300px;
         padding: 6px 8px;
       }
+      #cards .card-tools {
+        display: inline-flex;
+        gap: 4px;
+        margin-left: auto;
+      }
+      #cards .card-tools button {
+        padding: 1px 6px;
+        font-size: 12px;
+      }
+      #cards .card.moved::after {
+        display: none;
+      }
+      #card.hung {
+        display: none;
+      }
       #cards .card-why {
         flex-basis: 100%;
         margin: 4px 0 0;

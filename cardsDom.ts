@@ -5,7 +5,7 @@
 // A card hangs from its thing's top: `view.screenOf(id)` gives the bottom-centre anchor, and the
 // card is drawn above it with a small pointer triangle underneath.
 
-import { CARD_PRIORITY, type CardItem, type PlacedCard, placeCards, tierOf } from './cards';
+import { CARD_PRIORITY, type CardItem, type PlacedCard, placeCards, placeClear, type Rect, tierOf } from './cards';
 import type { Model, Thing } from './render';
 import { type Mode, type SimInfo, statusOf } from './style';
 import { STATUS_GLYPH, STATUS_HUE, type Status } from './theme';
@@ -22,10 +22,18 @@ export interface CardInput {
   labelMode: LabelMode;
   /** The why lines the selected card carries (desktop: the side sheet then leaves them out). */
   why?: readonly string[];
+  /** What the selected card is about, when that is not the thing it hangs from (an item: its name, not its node). */
+  title?: string;
+  /** The buttons the selected card carries (why, switch, close); moved into it, so the card is the one place. */
+  tools?: HTMLElement | null;
+  /** The panels over the map: the selected card keeps clear of them and stays on screen. */
+  avoid?: readonly Rect[];
 }
 
 export interface CardsDom {
   update(input: CardInput): void;
+  /** The span the selected card carries its buttons in. */
+  tools: HTMLElement;
   dispose(): void;
 }
 
@@ -126,13 +134,14 @@ export function createCardsDom(
     });
     // A drag that began on a card already moved or linked: its click must not also pick.
     el.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('button')) return;
       const far = downAt !== null && Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) >= 5;
       downAt = null;
       if (!far) pickFrom(el);
     });
     // The card is a button: Enter or Space acts exactly like a click.
     el.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if ((event.key !== 'Enter' && event.key !== ' ') || (event.target as Element).closest('button')) return;
       event.preventDefault();
       pickFrom(el);
     });
@@ -230,9 +239,9 @@ export function createCardsDom(
           w: cached?.w || DEFAULT_W,
           h: cached?.h || DEFAULT_H,
           priority,
-          key: `${content.key}|${on}|${isSelected}|${status}|${isSelected ? (input.why ?? []).join('\n') : ''}`,
+          key: `${content.key}|${on}|${isSelected}|${status}|${isSelected ? `${input.title ?? ''}|${input.tools ? 1 : 0}|${(input.why ?? []).join('\n')}` : ''}`,
           tier,
-          label: content.label,
+          label: isSelected && input.title ? input.title : content.label,
           rule: content.rule,
           status,
           on,
@@ -278,7 +287,7 @@ export function createCardsDom(
         node.dot.textContent = STATUS_GLYPH[cand.status];
         node.dot.style.color = hex(STATUS_HUE[cand.status]);
       }
-      node.chip.hidden = cand.tier !== 'full';
+      node.chip.hidden = cand.tier !== 'full' || (cand.selected && !!input.title);
       node.chip.textContent = cand.rule;
       node.el.classList.toggle('on', cand.on);
       node.el.classList.toggle('selected', cand.selected);
@@ -292,6 +301,14 @@ export function createCardsDom(
       );
       changed.push(node);
     }
+    // The selected card carries its buttons, before the why lines; they are measured with it.
+    if (input.tools) {
+      const sel = selected ? byId.get(selected) : undefined;
+      if (sel && shown.has(sel) && input.tools.parentElement !== sel.el) {
+        sel.el.insertBefore(input.tools, sel.why);
+        if (!changed.includes(sel)) changed.push(sel);
+      }
+    }
     // One batch read for the nodes whose content changed, never a per-frame layout read.
     for (const node of changed) {
       node.w = node.el.offsetWidth || DEFAULT_W;
@@ -302,7 +319,9 @@ export function createCardsDom(
     for (const card of placed) {
       const node = byId.get(card.id);
       if (!node || !shown.has(node)) continue;
-      node.el.style.transform = `translate3d(${Math.min(Math.max(card.x - node.w / 2, 4), Math.max(4, window.innerWidth - node.w - 4))}px, ${card.y - node.h}px, 0)`;
+      const at = placeClear(card, node, viewport, input.avoid ?? []);
+      node.el.classList.toggle('moved', !at.hung);
+      node.el.style.transform = `translate3d(${at.left}px, ${at.top}px, 0)`;
       node.el.style.opacity = '1';
     }
     // A card that did not survive placement is hidden here, once, not shown and hidden in a frame.
@@ -334,8 +353,11 @@ export function createCardsDom(
     }
   }
 
+  const tools = document.createElement('span');
+  tools.className = 'card-tools';
   return {
     update,
+    tools,
     dispose() {
       for (const n of pool) n.el.remove();
       linkEl.remove();

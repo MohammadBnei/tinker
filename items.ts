@@ -84,6 +84,7 @@ const cardLines = document.getElementById('card-lines') as HTMLOListElement;
 const cardWhy = document.getElementById('card-why') as HTMLButtonElement;
 const cardSwitch = document.getElementById('card-switch') as HTMLButtonElement;
 const cardItems = document.getElementById('card-items') as HTMLElement;
+const cardClose = document.getElementById('card-close') as HTMLButtonElement;
 const announceEl = document.getElementById('announce') as HTMLElement;
 const barEl = document.getElementById('bar') as HTMLElement;
 const menuBtn = document.getElementById('menu') as HTMLButtonElement;
@@ -823,6 +824,11 @@ function choose(change: () => void): void {
   if (wasHidden && !cardEl.hidden) {
     opener = from instanceof HTMLElement && from !== document.body ? from : undefined;
     cardTitle.focus({ preventScroll: true });
+    // On desktop the sheet is gone: focus goes to the hung card, which the next frame draws.
+    if (hung)
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('#cards .selected')?.focus({ preventScroll: true }),
+      );
   }
 }
 
@@ -1614,8 +1620,19 @@ function inputsOf(n: NodeView): { words: string; links: string[] } {
 
 /** The why lines the map's hung card carries on desktop; the sheet leaves them out there (each fact shows once). */
 let hungWhy: string[] = [];
+let hungTitle: string | undefined; // an item's card is about the item, not the node it sits at
+let hung = false; // the card is the map's hung card (desktop): it carries the buttons, the sheet is gone
+/** The panels over the map, read from the DOM now: the hung card keeps clear of them. */
+function panels(): DOMRect[] {
+  return [...document.querySelectorAll('#hud > *, #card, #twin, #coach, #restored')]
+    .filter((el) => !(el as HTMLElement).hidden && !el.matches('.sr, .hung, #cards'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0);
+}
+const cardHeader = cardTitle.parentElement as HTMLElement;
 function showCard(): void {
   hungWhy = [];
+  hungTitle = undefined;
   const node = picked ? vm.nodes.find((n) => n.id === picked) : undefined;
   const item = vm.items.find(isFocused);
   if (item || node) statusCard = legendCard = false;
@@ -1624,6 +1641,7 @@ function showCard(): void {
   cardEl.hidden = !item && !node && !statusCard && !legendCard;
   if (cardEl.hidden) {
     cardLinks = [];
+    hung = false;
     return;
   }
   let title: string;
@@ -1643,13 +1661,12 @@ function showCard(): void {
     title = `#${focus}${v > 1 ? ` · version ${v}` : ''}`;
     lines = why.lines;
     cardLinks = why.links;
-    if (!phone) [hungWhy, lines] = [lines, []];
+    hungTitle = title;
   } else if (node && timerCard(node.id)) {
     const t = timerCard(node.id) as { lines: string[]; links: string[] };
     title = node.label;
     lines = t.lines;
     cardLinks = t.links;
-    if (!phone) [hungWhy, lines] = [lines, []];
   } else {
     // The label once; the detail holds the count once; a switch's state is its toggle button only. The items stacked
     // here are the chips below, so the detail drops their keys (its first part is the state word and the keys).
@@ -1658,13 +1675,22 @@ function showCard(): void {
     const parts = n.detail.split(', ');
     if (stacks.has(n.id)) parts[0] = parts[0].replace(/\s*#\S+/g, '');
     const ins = n.inputs ? inputsOf(n) : undefined;
+    const why = engine.why({ node: n.id }); // the engine's own why for this mark, when it has one
     // The detail keeps present.ts' "k of n (needs m)" (the count's one source); the inputs line names each input.
     const detail = parts.join(', ');
     lines = [detail, ins && `needs ${n.needs} of: ${ins.words}`, exitWords(n.id)].filter((x): x is string =>
       Boolean(x),
     );
-    cardLinks = ins?.links ?? []; // "why" lights its input links (Unreal Blueprint: a chosen node's wires glow)
+    lines.push(...why.lines);
+    // "why" lights its input links (Unreal Blueprint: a chosen node's wires glow), or the chain the engine walked.
+    cardLinks = why.lines.length ? why.links : (ins?.links ?? []);
   }
+  hung = !phone && !legendCard && !statusCard;
+  cardEl.classList.toggle('hung', hung);
+  if (hung) [hungWhy, lines] = [lines, []];
+  // The buttons live in the hung card on desktop, in the sheet's header otherwise (moved only when it changes).
+  const tools = hung ? cards.tools : cardHeader;
+  for (const b of [cardWhy, cardSwitch, cardClose]) if (b.parentElement !== tools) tools.append(b);
   setText(cardTitle, title);
   cardLines.classList.toggle('legend', legendCard);
   cardWhy.hidden = cardLinks.length === 0;
@@ -2439,8 +2465,12 @@ function loop(now: number): void {
     mode: 'build',
     sim: null,
     screenOf: view.screenOf,
-    labelMode: 'selected',
+    // A phone has the bottom sheet and no hung card: nothing from the scene overlays it.
+    labelMode: phone ? 'off' : 'selected',
     why: hungWhy,
+    title: hungTitle,
+    tools: hung ? cards.tools : null,
+    avoid: hung ? panels() : [],
   });
   tokenCount = 0;
   const chipBoxes: Box[] = [];
