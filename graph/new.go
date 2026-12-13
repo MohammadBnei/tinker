@@ -30,6 +30,10 @@ func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
 	ns := make([]Node, 0, len(nodes))
 	kindOf := map[string]string{}
 	for _, n := range nodes {
+		if n.ID == "" {
+			fault(CodeEmptyID, "", "a node has an empty id")
+			continue
+		}
 		n.Attrs = cloneMap(n.Attrs)
 		nk, ok := s.NodeKind(n.Kind)
 		if !ok {

@@ -4,11 +4,11 @@ import "sort"
 
 // Walk is a 0-1 breadth-first search from from over g's edges, followed in both directions. follow nil takes every
 // edge, else only the edges it accepts. Entering a junction node costs 0 hops, any other node 1. It returns the
-// nodes with Hops <= max, sorted by (Hops, ID), the focus first; each node's Via is the smallest-id node it can be
+// nodes with Hops <= maxHops, sorted by (Hops, ID), the focus first; each node's Via is the smallest-id node it can be
 // reached from on a shortest path; among adjacent junctions at one hop count, Via is the node each was first
-// reached from, so Path never loops. An unknown from, or max < 0, returns nil.
-func Walk(g *Graph, from string, max int, follow func(Edge) bool) []Reach {
-	if _, ok := g.Node(from); !ok || max < 0 {
+// reached from, so Path never loops. An unknown from, or maxHops < 0, returns nil.
+func Walk(g *Graph, from string, maxHops int, follow func(Edge) bool) []Reach {
+	if _, ok := g.Node(from); !ok || maxHops < 0 {
 		return nil
 	}
 	near := func(id string) []string {
@@ -33,7 +33,7 @@ func Walk(g *Graph, from string, max int, follow func(Edge) bool) []Reach {
 	out := []Reach{{ID: from}}
 	done := map[string]bool{from: true}
 	prev := []string{from} // the nodes settled at the level before
-	for h := 0; h <= max && len(prev) > 0; h++ {
+	for h := 0; h <= maxHops && len(prev) > 0; h++ {
 		var level []Reach
 		cand := map[string]string{} // unsettled node -> smallest settled neighbour
 		offer := func(u string) {

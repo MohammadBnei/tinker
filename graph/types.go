@@ -1,6 +1,9 @@
 // Package graph is Tinker's core: a typed, attributed graph whose Schema is data. The tick and every host's own
 // vocabulary (a lexical one, say) are Schema values over it; there is no interpretation type. Names follow the
 // README glossary. No floats, no map iteration on any output path, no syscall/js (TinyGo and native hosts alike).
+//
+// Fault order: Schema.Check sorts its faults by At, then Say (all carry CodeSchema); New reports a faulty schema's
+// faults alone, else its graph faults sorted by Code, then At, then Say.
 package graph
 
 import (
@@ -105,6 +108,7 @@ func esc(s string) string { return keyEsc.Replace(s) }
 // Fault codes: exported, stable, and the only codes graph.New and Schema.Check report.
 const (
 	CodeUnknownKind = "unknown-kind" // a node or edge names a kind the schema does not declare
+	CodeEmptyID     = "empty-id"     // a node has an empty id (Walk's Via uses "" for the focus)
 	CodeDupNode     = "dup-node"     // two nodes share an id
 	CodeDupEdge     = "dup-edge"     // two edges share a key (a host dedupes before New)
 	CodeUnknownRef  = "unknown-ref"  // an edge end names no node
@@ -138,7 +142,7 @@ type Graph struct {
 	inc    map[string][]int
 }
 
-// Schema returns the graph's schema.
+// Schema returns the graph's schema. Its slices are the graph's own: do not change them.
 func (g *Graph) Schema() Schema { return g.schema }
 
 // Nodes returns the nodes, sorted by id. The slice is the graph's own: do not change it.
@@ -147,7 +151,7 @@ func (g *Graph) Nodes() []Node { return g.nodes }
 // Edges returns the edges, sorted by key. The slice is the graph's own: do not change it.
 func (g *Graph) Edges() []Edge { return g.edges }
 
-// Node returns the node with this id.
+// Node returns the node with this id. Its Attrs map is the graph's own: do not change it.
 func (g *Graph) Node(id string) (Node, bool) {
 	i, ok := g.byID[id]
 	if !ok {

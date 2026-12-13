@@ -96,6 +96,12 @@ func TestToyFaults(t *testing.T) {
 		{"acyclic loop", []Edge{{Kind: "inside", A: "attic", B: "cellar"}, {Kind: "inside", A: "cellar", B: "hall"}}, CodeCycle},
 		{"max-in", []Edge{{Kind: "inside", A: "cellar", B: "attic"}}, CodeMaxIn},
 	}
+	t.Run("empty node id", func(t *testing.T) {
+		_, err := New(toy(), append(toyNodes(), Node{ID: "", Kind: "room"}), toyEdges())
+		if !slices.Contains(codes(err), CodeEmptyID) {
+			t.Fatalf("want %s, got %v", CodeEmptyID, err)
+		}
+	})
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := New(toy(), toyNodes(), append(toyEdges(), c.add...))
