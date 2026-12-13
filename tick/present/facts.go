@@ -16,16 +16,19 @@ import (
 // facts is what every read here shares for one call: the indexed world, the marking, the log, and the scope and
 // baseline computed once (present.ts Facts).
 type facts struct {
-	w     *tick.World
-	m     tick.Marking
-	log   []tick.Event
-	scope map[string]string
-	base  map[string]bool
+	w      *tick.World
+	m      tick.Marking
+	log    []tick.Event
+	scope  map[string]string
+	base   map[string]bool
+	g      *graph.Graph
+	live   []string          // Present only: the keys of the items not ended
+	counts map[string][2]int // Present only: countsOf
 }
 
 func newFacts(g *graph.Graph, m tick.Marking, log []tick.Event) *facts {
 	w := tick.Index(g)
-	f := &facts{w: w, m: m, log: log, scope: w.ScopeOf(), base: map[string]bool{}}
+	f := &facts{g: g, w: w, m: m, log: log, scope: w.ScopeOf(), base: map[string]bool{}}
 	for _, c := range w.Baseline() {
 		f.base[c.Node] = true
 	}
