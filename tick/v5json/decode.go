@@ -4,10 +4,8 @@ package v5json
 
 import (
 	"encoding/json"
-	"errors"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -71,10 +69,60 @@ func Load(b []byte) (*graph.Graph, tick.Marking, error) {
 	return tick.Load(ns, es, m)
 }
 
+// fields are the names each object takes, spelled exactly.
+var fields = map[string][]string{
+	"world":  {"v", "tick", "seq", "tickSeconds", "nodes", "links", "items", "claims", "fell", "mem"},
+	"nodes":  {"id", "form", "behaviour", "label", "x", "z", "params", "outcome", "prompt", "route", "subject", "start"},
+	"links":  {"id", "kind", "a", "b", "when", "from", "bump", "not", "authority"},
+	"items":  {"subject", "version", "at", "since", "from", "arrive", "waitUntil", "ending"},
+	"claims": {"node", "key", "since"},
+}
+
+// strict holds the JSON to what v5 does and encoding/json does not: null is a value v5 refuses (encoding/json reads it
+// as absent), and a field name is case-sensitive (encoding/json folds case).
+func strict(b []byte, bad func(at, say string)) {
+	var doc map[string]any
+	if json.Unmarshal(b, &doc) != nil {
+		return // the typed decode reports it
+	}
+	var nulls func(at string, v any)
+	nulls = func(at string, v any) {
+		switch x := v.(type) {
+		case nil:
+			bad(at, "null is not a value")
+		case map[string]any:
+			for k, e := range x {
+				nulls(at+"."+k, e)
+			}
+		case []any:
+			for i, e := range x {
+				nulls(at+"["+strconv.Itoa(i)+"]", e)
+			}
+		}
+	}
+	names := func(at, kind string, o map[string]any) {
+		for k := range o {
+			if i := slices.IndexFunc(fields[kind], func(f string) bool { return f != k && strings.EqualFold(f, k) }); i >= 0 {
+				bad(at, k+" must be spelled "+fields[kind][i])
+			}
+		}
+	}
+	nulls("", doc)
+	names("", "world", doc)
+	for kind := range fields {
+		list, _ := doc[kind].([]any)
+		for i, e := range list {
+			if o, ok := e.(map[string]any); ok {
+				names(kind+"["+strconv.Itoa(i)+"]", kind, o)
+			}
+		}
+	}
+}
+
 // Decode turns v5 JSON into what tick.Load takes, with ord set from each array index. It refuses link ids that are not
 // derived (tick.LinkID), a link field the kind does not take (graph refuses the attr) and any number that is not an
 // integer where v5 wants one. It normalizes away params:{} and when:[] (v5 accepts them and they mean nothing), so such
-// a world does not export byte-equal to its input; an empty behaviour reads as none. The rules past decoding are Load's.
+// a world does not export byte-equal to its input; null is refused wherever it stands, as are field names in the wrong case (encoding/json would take them). The rules past decoding are Load's.
 func Decode(b []byte) ([]graph.Node, []graph.Edge, tick.Marking, error) {
 	var w world
 	var fs []*graph.Fault
@@ -82,6 +130,7 @@ func Decode(b []byte) ([]graph.Node, []graph.Edge, tick.Marking, error) {
 	if err := json.Unmarshal(b, &w); err != nil {
 		return nil, nil, tick.Marking{}, &graph.Fault{Code: CodeDecode, Say: err.Error()}
 	}
+	strict(b, bad)
 	num := func(p *float64, at string) int {
 		if p == nil || *p != math.Trunc(*p) || math.Abs(*p) > 1<<53 {
 			bad(at, "must be an integer")
@@ -117,7 +166,9 @@ func Decode(b []byte) ([]graph.Node, []graph.Edge, tick.Marking, error) {
 		at := "nodes[" + strconv.Itoa(i) + "] " + n.ID
 		bh := ""
 		if n.Behaviour != nil {
-			bh = *n.Behaviour
+			if bh = *n.Behaviour; bh == "" {
+				bad(at, "behaviour is a name, or absent")
+			}
 		}
 		kind, ok := forms[[2]string{n.Form, bh}]
 		if !ok {
@@ -209,12 +260,7 @@ func Decode(b []byte) ([]graph.Node, []graph.Edge, tick.Marking, error) {
 		}
 	}
 	if len(fs) > 0 {
-		sort.SliceStable(fs, func(i, j int) bool { return fs[i].At+fs[i].Say < fs[j].At+fs[j].Say })
-		errs := make([]error, len(fs))
-		for i, f := range fs {
-			errs[i] = f
-		}
-		return nil, nil, tick.Marking{}, errors.Join(errs...)
+		return nil, nil, tick.Marking{}, tick.JoinFaults(fs)
 	}
 	return ns, es, m, nil
 }

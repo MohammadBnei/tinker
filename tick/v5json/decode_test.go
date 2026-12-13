@@ -154,6 +154,22 @@ func TestRefusalTable(t *testing.T) {
 			push(w, "items", rec{"subject": "watchdog", "version": 1, "at": "sent", "since": 0, "from": "src-watchdog", "waitUntil": 0})
 		}},
 		{"a missing array", "cluster", CodeDecode, func(w rec) { delete(w, "claims") }},
+		{"null params", "cluster", CodeDecode, func(w rec) { find(w, "nodes", "evict-n1")["params"] = nil }},
+		{"null outcome", "services", CodeDecode, func(w rec) { find(w, "nodes", "resolved")["outcome"] = nil }},
+		{"null behaviour", "services", CodeDecode, func(w rec) { find(w, "nodes", "llm")["behaviour"] = nil }},
+		{"an empty behaviour", "services", CodeDecode, func(w rec) { find(w, "nodes", "llm")["behaviour"] = "" }},
+		{"null when", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["when"] = nil }},
+		{"null from", "cluster", CodeDecode, func(w rec) { find(w, "links", "node:node-1>pending")["from"] = nil }},
+		{"null authority", "fleet-loop", CodeDecode, func(w rec) { find(w, "links", "session!issue")["authority"] = nil }},
+		{"null ending", "cluster", CodeDecode, func(w rec) { list(w["items"])[0].(rec)["ending"] = nil }},
+		{"null arrive", "cluster", CodeDecode, func(w rec) { list(w["items"])[0].(rec)["arrive"] = nil }},
+		{"a wrong-case node field", "cluster", CodeDecode, func(w rec) {
+			n := find(w, "nodes", "pending")
+			n["Label"] = n["label"]
+			delete(n, "label")
+		}},
+		{"a wrong-case link field", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["ID"] = "x" }},
+		{"a wrong-case top field", "cluster", CodeDecode, func(w rec) { w["Nodes"] = w["nodes"]; delete(w, "nodes") }},
 	}
 	for _, c := range cases {
 		err := loadEdited(t, c.preset, c.edit)
