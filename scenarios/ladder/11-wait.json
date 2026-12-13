@@ -48,5 +48,6 @@
     "4": {
       "status": "#1 may leave B next tick: warm is on"
     }
-  }
+  },
+  "final": {"seq":8,"tick":6}
 }

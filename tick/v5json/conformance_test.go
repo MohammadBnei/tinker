@@ -22,10 +22,11 @@ type story struct {
 		Set    *bool
 	}
 	Events []string
+	Final  *struct{ Seq, Tick int } // the marking's seq and tick after the last step, when the story names them
 }
 
 // play runs a story on its preset and returns a line per tick, then the final world, and the event lines.
-func play(t *testing.T, s story) (lines []string, events []string) {
+func play(t *testing.T, s story) (lines []string, events []string, final tick.Marking) {
 	t.Helper()
 	b, err := os.ReadFile("../../presets/" + s.Preset + ".json")
 	if err != nil {
@@ -49,11 +50,12 @@ func play(t *testing.T, s story) (lines []string, events []string) {
 			events = append(events, tick.EventLine(e))
 		}
 	}
-	return append(lines, string(tick.ExportV5(g, m))), events
+	return append(lines, string(tick.ExportV5(g, m))), events, m
 }
 
 // Every story runs twice to the same bytes, tick by tick and in the final world, and its event lines are the story's
-// own text (no golden file: the story is the expectation).
+// own text (no golden file: the story is the expectation). This pins events and determinism only, plus the few final
+// marking fields a story names ("final"); the world itself is not compared.
 func TestStories(t *testing.T) {
 	files, _ := filepath.Glob("../../scenarios/*/*.json")
 	if len(files) != 56 {
@@ -70,13 +72,20 @@ func TestStories(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, events := play(t, s)
-			again, _ := play(t, s)
+			got, events, m := play(t, s)
+			again, _, _ := play(t, s)
 			if strings.Join(got, "\n") != strings.Join(again, "\n") {
 				t.Fatal("two runs differ")
 			}
 			if strings.Join(events, "\n") != strings.Join(s.Events, "\n") {
 				t.Errorf("event lines differ:\n got %q\nwant %q", events, s.Events)
+			}
+			var fm struct{ Seq, Tick int }
+			if err := json.Unmarshal(tick.ExportMarking(m), &fm); err != nil {
+				t.Fatal(err)
+			}
+			if s.Final != nil && fm != *s.Final {
+				t.Errorf("final marking: got %+v, want %+v", fm, *s.Final)
 			}
 		})
 	}

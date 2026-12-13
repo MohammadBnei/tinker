@@ -30,5 +30,6 @@
         "oven": "waiting #1, 2 of 3"
       }
     }
-  }
+  },
+  "final": {"seq":6,"tick":6}
 }
