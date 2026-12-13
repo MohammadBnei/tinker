@@ -78,7 +78,7 @@ if (import.meta.main) {
     }
     for (const file of readdirSync(presetDir)) {
       const text = readFileSync(join(presetDir, file), 'utf8');
-      if (canon(JSON.parse(text)) !== text) stale.push(`presets/${file} is not canonical`);
+      if (canon(loadWorld(JSON.parse(text))) !== text) stale.push(`presets/${file} is not canonical`);
     }
     if (stale.length) throw new Error(`out of date, run bun tick/testdata/record.ts:\n${stale.join('\n')}`);
     console.log(`${goldens.size} goldens match`);
