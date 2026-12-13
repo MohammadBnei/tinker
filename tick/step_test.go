@@ -61,7 +61,7 @@ func play(g *graph.Graph, m Marking, ticks int, at map[int][]Wish) (Marking, []s
 	var out []string
 	for t := 0; t < ticks; t++ {
 		var evs []Event
-		m, evs = Step(g, m, at[t])
+		m, evs = Step(g, m, at[t], nil)
 		for _, e := range evs {
 			out = append(out, EventLine(e))
 		}
@@ -147,11 +147,11 @@ func TestStepIsPureAndDeterministic(t *testing.T) {
 	m.Mem = map[string]int{"k": 1}
 	before := Marking{Tick: m.Tick, Seq: m.Seq, TickSeconds: m.TickSeconds, Items: slices.Clone(m.Items),
 		Claims: slices.Clone(m.Claims), Fell: slices.Clone(m.Fell), Mem: map[string]int{"k": 1}}
-	a, ea := Step(g, m, nil)
+	a, ea := Step(g, m, nil, nil)
 	if !reflect.DeepEqual(m, before) {
 		t.Error("Step changed its input")
 	}
-	b, eb := Step(g, m, nil)
+	b, eb := Step(g, m, nil, nil)
 	if !reflect.DeepEqual(a, b) || !reflect.DeepEqual(ea, eb) {
 		t.Error("same input, different output")
 	}
@@ -165,14 +165,14 @@ func TestOutcomeEndsItem(t *testing.T) {
 	m := start(g)
 	m.Tick = 5
 	m.Items = []Item{{Subject: "101", Version: 1, At: "w>done", Since: 5, Arrive: 6, From: "src"}}
-	r, evs := Step(g, m, nil)
+	r, evs := Step(g, m, nil, nil)
 	if len(evs) != 2 || EventLine(evs[0]) != "6 101@1 at done" || EventLine(evs[1]) != "6 101@1 ended win" {
 		t.Errorf("events %v", evs)
 	}
 	if want := (Item{Subject: "101", Version: 1, At: "done", Since: 6, From: "src", Ending: "win"}); r.Items[0] != want {
 		t.Errorf("item %v", r.Items[0])
 	}
-	if _, evs = Step(g, r, nil); len(evs) != 0 {
+	if _, evs = Step(g, r, nil, nil); len(evs) != 0 {
 		t.Errorf("an ended item is derived no more: %v", evs)
 	}
 }
@@ -199,7 +199,7 @@ func TestPushAndAgain(t *testing.T) {
 	m := start(g)
 	m.Tick = 5
 	m.Items = []Item{{Subject: "1", Version: 1, At: "done", Since: 4, From: "src", Ending: "win"}}
-	r, evs := Step(g, m, []Wish{press(ks("1"))})
+	r, evs := Step(g, m, []Wish{press(ks("1"))}, nil)
 	if EventLine(evs[0]) != "6 1@2 spawned again at src by a" {
 		t.Error(EventLine(evs[0]))
 	}
@@ -207,7 +207,7 @@ func TestPushAndAgain(t *testing.T) {
 		t.Errorf("item %v", r.Items[0])
 	}
 	m.Items[0].Ending = ""
-	if _, evs = Step(g, m, []Wish{press(ks("1"))}); evs[0].Again {
+	if _, evs = Step(g, m, []Wish{press(ks("1"))}, nil); evs[0].Again {
 		t.Error("a push of a live item is not again")
 	}
 }
@@ -296,11 +296,11 @@ func TestSwitchRefusalsAndStableTies(t *testing.T) {
 	g := build(t, []graph.Node{N(KindState, "x"), N(KindAny, "g"), N(KindThing, "p")}, []graph.Edge{E(EdgeCause, "x", "g")})
 	sw := func(target, actor string, set *bool) Wish { return Wish{Target: target, Actor: actor, Set: set} }
 	_, got := play(g, start(g), 1, map[int][]Wish{0: {
-		sw("g", Owner, bp(true)), sw("p", Owner, bp(true)), sw("x", "kwatch", bp(false)), sw("x", Owner, nil),
+		sw("g", Owner, bp(true)), sw("p", Owner, bp(true)), sw("x", Owner, nil),
 	}})
 	eq(t, got, []string{
 		"1 refused g: g is derived; switch a state", "1 refused p: p is not a state",
-		"1 refused x: only the owner switches a state", "1 refused x: x is a state: say set",
+		"1 refused x: x is a state: say set",
 	})
 	// an item's state is not the owner's to switch
 	fg, fm := fleet(t, false)
@@ -308,7 +308,7 @@ func TestSwitchRefusalsAndStableTies(t *testing.T) {
 	eq(t, got, []string{"1 refused approved: approved is an item's state"})
 	// A tie (same target, actor and key) keeps input order, so refusals come out as given.
 	for _, in := range [][]*bool{{bp(true), bp(false)}, {bp(false), bp(true)}} {
-		_, evs := Step(g, start(g), []Wish{sw("g", Owner, in[0]), sw("g", Owner, in[1])})
+		_, evs := Step(g, start(g), []Wish{sw("g", Owner, in[0]), sw("g", Owner, in[1])}, nil)
 		if len(evs) != 2 || *evs[0].Wish.Set != *in[0] || *evs[1].Wish.Set != *in[1] {
 			t.Errorf("tied wishes reordered: %v", evs)
 		}
@@ -387,7 +387,7 @@ func TestBumpRevokesAndDropsClaims(t *testing.T) {
 	m.Tick = 5
 	m.Items = []Item{{Subject: "101", Version: 2, At: "pr", Since: 5, From: "issue"}}
 	m.Claims = []Claim{{Node: "approved", Key: "101@2", Since: 3}, {Node: "fix", Key: "101@2", Since: 5}}
-	r, evs := Step(g, m, []Wish{{Target: "fix", Actor: "you", Key: ks("101")}})
+	r, evs := Step(g, m, []Wish{{Target: "fix", Actor: "you", Key: ks("101")}}, nil)
 	var got []string
 	for _, e := range evs {
 		got = append(got, EventLine(e))
@@ -471,8 +471,8 @@ func TestPlacePicksItsRule(t *testing.T) {
 
 func TestPastNamesClosedTerms(t *testing.T) {
 	g := routed(t, "least-loaded", true)
-	m, _ := Step(g, start(g), []Wish{{Target: "src", Actor: "you"}})
-	_, evs := Step(g, m, nil)
+	m, _ := Step(g, start(g), []Wish{{Target: "src", Actor: "you"}}, nil)
+	_, evs := Step(g, m, nil, nil)
 	if len(evs) != 2 || evs[0].T != "arrived" || evs[1].T != "departed" || evs[1].Link != "p>z" ||
 		!slices.Equal(evs[1].Past, []string{"shut"}) || len(evs[1].Via) != 0 {
 		t.Errorf("%+v", evs)
@@ -485,8 +485,8 @@ func TestEventLines(t *testing.T) {
 		e    Event
 		want string
 	}{
-		{Event{T: "refused", Tick: 2, Wish: Wish{Target: "down-n1", Actor: "kwatch", Set: bp(true)}, Reason: "only the owner switches a state"},
-			"2 refused down-n1: only the owner switches a state"},
+		{Event{T: "refused", Tick: 2, Wish: Wish{Target: "down-n1", Actor: "kwatch", Set: bp(true)}, Reason: "frozen"},
+			"2 refused down-n1: frozen"},
 		{Event{T: "refused", Tick: 14, Wish: Wish{Target: "merge", Actor: "you", Key: ks("101@1")}, Reason: "#101@1 was replaced by @2"},
 			"14 refused merge 101@1: #101@1 was replaced by @2"},
 		{Event{T: "spawned", Tick: 27, Key: "a@2", At: "src-page", By: r("ac-rule", "", 26), Again: true},
@@ -522,4 +522,31 @@ func TestOrdIsNumeric(t *testing.T) {
 			t.Fatalf("node %d is %s", i, n.ID)
 		}
 	}
+}
+
+// Everyone switches: a non-owner's switch takes and is logged by its actor; the allow hook runs first, before the
+// engine's own rules, and its refusal is logged like any other; contradictory switches resolve by actor order.
+func TestAnyActorSwitchesAndAllowHook(t *testing.T) {
+	g := build(t, []graph.Node{N(KindState, "x"), N(KindAny, "g")}, []graph.Edge{E(EdgeCause, "x", "g")})
+	sw := func(target, actor string, set bool) Wish { return Wish{Target: target, Actor: actor, Set: bp(set)} }
+	lines := func(evs []Event) (out []string) {
+		for _, e := range evs {
+			out = append(out, EventLine(e))
+		}
+		return
+	}
+	_, got := play(g, start(g), 1, map[int][]Wish{0: {sw("x", "kwatch", true)}})
+	eq(t, got, []string{"1 x on by kwatch"})
+	// contradictory switches in one tick: the last actor in order wins
+	_, evs := Step(g, start(g), []Wish{sw("x", "b", true), sw("x", "a", false), sw("x", "c", true)}, nil)
+	eq(t, lines(evs), []string{"1 x on by c"})
+	// allow runs first: it refuses what the engine would also refuse, with its own reason
+	deny := func(w Wish) string {
+		if w.Actor != Owner {
+			return w.Actor + " may not"
+		}
+		return ""
+	}
+	_, evs = Step(g, start(g), []Wish{sw("g", "kwatch", true), sw("x", "kwatch", true), sw("x", Owner, true)}, deny)
+	eq(t, lines(evs), []string{"1 refused g: kwatch may not", "1 refused x: kwatch may not", "1 x on by owner"})
 }

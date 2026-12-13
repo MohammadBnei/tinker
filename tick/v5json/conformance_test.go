@@ -44,7 +44,7 @@ func play(t *testing.T, s story) (lines []string, events []string) {
 			}
 		}
 		var es []tick.Event
-		m, es = tick.Step(g, m, wishes)
+		m, es = tick.Step(g, m, wishes, nil)
 		lines = append(lines, `{"events":`+string(tick.ExportEvents(es))+`,"marking":`+string(tick.ExportMarking(m))+"}")
 		for _, e := range es {
 			events = append(events, tick.EventLine(e))
@@ -57,8 +57,8 @@ func play(t *testing.T, s story) (lines []string, events []string) {
 // are the story's.
 func TestGoldens(t *testing.T) {
 	files, _ := filepath.Glob("../../scenarios/*/*.json")
-	if len(files) != 55 {
-		t.Fatalf("want 55 stories, got %d", len(files))
+	if len(files) != 56 {
+		t.Fatalf("want 56 stories, got %d", len(files))
 	}
 	for _, f := range files {
 		name := filepath.Base(filepath.Dir(f)) + "/" + strings.TrimSuffix(filepath.Base(f), ".json")

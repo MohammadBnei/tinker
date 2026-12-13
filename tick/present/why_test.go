@@ -44,7 +44,7 @@ func play(t *testing.T, world []byte, ticks int, at map[int][]tick.Wish) *run {
 	var log []tick.Event
 	for tk := 0; tk < ticks; tk++ {
 		var es []tick.Event
-		m, es = tick.Step(g, m, at[tk])
+		m, es = tick.Step(g, m, at[tk], nil)
 		log = append(log, es...)
 		r.ms = append(r.ms, m)
 		r.logs = append(r.logs, slices.Clone(log))
@@ -168,6 +168,9 @@ func TestCardNotLink(t *testing.T) {
 		"node-1 NotReady (50 s) went on at tick 7, because node-1 online went off",
 		"node-1 online went off at tick 2: you switched it",
 	})
+	kw := preset(t, "cluster", 41, map[int][]tick.Wish{1: {{Target: "up-n1", Actor: "kwatch", Set: bp(false)}}})
+	m, log = kw.at(41)
+	eq(t, WhyCard(kw.g, m, log, Entry{Node: "up-n1", Tick: -1}, nil).Lines, []string{"node-1 online went off at tick 2: kwatch switched it"})
 	back := preset(t, "cluster", 44, map[int][]tick.Wish{1: {owner("up-n1", false)}, 41: {owner("up-n1", true)}})
 	m, log = back.at(44)
 	got = WhyCard(back.g, m, log, Entry{Node: "notready-n1", Tick: -1}, nil)

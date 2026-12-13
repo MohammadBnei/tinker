@@ -49,11 +49,16 @@ func nonNil[T any](s []T) []T {
 	return s
 }
 
+// Allow is a host's check of one wish, run first, before any engine rule. "" allows it; any other text refuses it and
+// Step logs {refused, reason} like an engine refusal. Pure: no clock, no state. Edits (Place, Link, Remove, Reset) get
+// no hook; the host checks before it calls. A freeze is the host's rule too: it stops calling Step, or allows nothing.
+type Allow func(w Wish) string
+
 // Step is one tick: Ingest, Arrive, Derive, Route, Revoke (R2). Pure: g and m are never changed. Every read sees
 // m (the end of t-1); everything written is of tick t = m.Tick+1. Like v5 it does not validate: (g, m) is valid by
 // construction. Strings compare by byte; JS compares by UTF-16 code unit.
 // ponytail: byte order; add a jsLess helper if a subject ever holds astral characters beside U+E000..U+FFFF.
-func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
+func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Event) {
 	w := Index(g)
 	t := m.Tick + 1
 	var events []Event
@@ -92,16 +97,23 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 	}
 
 	// 1. Ingest: wishes in (target, key, actor) order, each checked against m. The sort is stable: ties keep input order.
-	switches := map[string]bool{} // world state -> on, this tick
-	grants := map[string]string{} // "button|key" -> the actor whose press was granted
+	switches := map[string]bool{}    // world state -> on, this tick
+	switchers := map[string]string{} // world state -> the actor who switched it
+	grants := map[string]string{}    // "button|key" -> the actor whose press was granted
 	sorted := slices.Clone(wishes)
 	slices.SortStableFunc(sorted, byWish)
 	for _, wish := range sorted {
 		refuse := func(reason string) {
 			events = append(events, Event{T: "refused", Tick: t, Wish: wish, Reason: reason})
 		}
+		if allow != nil {
+			if reason := allow(wish); reason != "" {
+				refuse(reason)
+				continue
+			}
+		}
 		target := w.Node(wish.Target)
-		if wish.Set != nil { // an owner switch (R6): no wish link, no authority, no key
+		if wish.Set != nil { // a switch (R6): no wish link, no authority, no key
 			switch {
 			case target == nil || !w.Switchable(target.ID, scope):
 				switch {
@@ -112,12 +124,11 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 				default:
 					refuse(wish.Target + " is an item's state")
 				}
-			case wish.Actor != Owner:
-				refuse("only the owner switches a state")
 			default:
 				on := slices.ContainsFunc(m.Claims, func(c Claim) bool { return c.Node == target.ID && c.Key == "" })
 				if on != *wish.Set {
 					switches[target.ID] = *wish.Set
+					switchers[target.ID] = wish.Actor // two switches of one state in a tick: the last in actor order wins
 				}
 			}
 			continue
@@ -339,7 +350,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish) (Marking, []Event) {
 				on = n.Period != 0 && t%n.Period == n.Phase
 			case KindState: // R4a: set by the owner's switch, or by a set input held at t-1; then it latches
 				if sw, ok := switches[n.ID]; ok {
-					on, by = sw, []Ref{actor(Owner)}
+					on, by = sw, []Ref{actor(switchers[n.ID])}
 				} else if hadWas {
 					on = true
 				} else {

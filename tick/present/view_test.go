@@ -81,7 +81,7 @@ func playViews(t *testing.T, s viewStory) [][]byte {
 			}
 		}
 		var es []tick.Event
-		m, es = tick.Step(g, m, wishes)
+		m, es = tick.Step(g, m, wishes, nil)
 		log = append(log, es...)
 		out = append(out, viewLine(g, m, log))
 	}
@@ -92,8 +92,8 @@ func playViews(t *testing.T, s viewStory) [][]byte {
 // the Go line; diff it against bun tick/testdata/record.ts --dump <viewStory> <tick>.
 func TestViewGoldens(t *testing.T) {
 	files, _ := filepath.Glob("../../scenarios/*/*.json")
-	if len(files) != 55 {
-		t.Fatalf("want 55 stories, got %d", len(files))
+	if len(files) != 56 {
+		t.Fatalf("want 56 stories, got %d", len(files))
 	}
 	for _, f := range files {
 		name := filepath.Base(filepath.Dir(f)) + "/" + strings.TrimSuffix(filepath.Base(f), ".json")

@@ -199,19 +199,26 @@ func WhyCard(g *graph.Graph, m tick.Marking, log []tick.Event, what Entry, words
 		lines = append(lines, line)
 	}
 
-	// refName is a ref r that switched at, in words; the owner switched a state, and pressed anything else.
+	// refName is a ref r that switched at, in words; an actor switched a state, and pressed anything else.
 	refName := func(r tick.Ref, at string) string {
 		if r.Node == "" {
 			return "its item ended"
 		}
+		state := false // at is a state: its actors switched it
+		if s := f.w.Node(at); s != nil && s.Kind == tick.KindState {
+			state = true
+		}
 		if r.Node == tick.Owner {
-			if n := f.w.Node(at); n != nil && n.Kind == tick.KindState {
+			if state {
 				return "you switched it"
 			}
 			return "you pressed it"
 		}
 		n := f.w.Node(r.Node)
 		if n == nil || (f.isActor(r.Node) && !tick.Told(n.Kind)) {
+			if state {
+				return name(r.Node) + " switched it"
+			}
 			return name(r.Node) + " pressed it"
 		}
 		if !tick.Told(n.Kind) {

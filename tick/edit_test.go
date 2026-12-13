@@ -192,7 +192,7 @@ func TestResetCluster(t *testing.T) {
 	// run a few ticks, then Reset
 	cur := m
 	for i := 0; i < 3; i++ {
-		cur, _ = tick.Step(g, cur, nil)
+		cur, _ = tick.Step(g, cur, nil, nil)
 	}
 	if bytes.Equal(tick.ExportV5(g, cur), want) {
 		t.Fatal("stepping changed nothing; the test proves nothing")

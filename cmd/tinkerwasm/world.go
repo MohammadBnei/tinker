@@ -38,7 +38,7 @@ func world(ticks int32) int32 {
 	var log []tick.Event
 	for i := int32(0); i < ticks; i++ {
 		var es []tick.Event
-		m, es = tick.Step(g, m, wishes)
+		m, es = tick.Step(g, m, wishes, nil)
 		log = append(log, es...)
 		wishes = nil
 	}

@@ -10,7 +10,7 @@ import (
 
 // The edit API: each call copies the nodes and edges, changes one entry and goes back through Load, so there is no
 // second validation path. An edit that would leave the world or its marking invalid is refused with Load's faults;
-// nothing is pruned. Reset first when a live marking is in the way.
+// nothing is pruned. Reset first when a live marking is in the way. Edits get no Allow hook: the host checks first.
 
 // nextOrd is one past the largest ord in use (0 for none).
 func nextOrd(ords []map[string]string) int {
