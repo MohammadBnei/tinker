@@ -5,11 +5,13 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // New builds a Graph. It copies its inputs, orders a symmetric kind's ends (A < B), sorts nodes by id and edges by
 // key, and reports every fault (joined, sorted by code, place and line). On any fault the graph is nil. A host
-// dedupes edges first: New refuses duplicates.
+// dedupes edges first: New refuses duplicates. Loops of an acyclic kind that share nodes are reported as one cycle
+// fault (per strongly connected component).
 func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
 	s = cloneSchema(s)
 	var fs []*Fault
@@ -69,9 +71,11 @@ func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
 		if !kok {
 			fault(CodeUnknownKind, key, "edge kind "+strconv.Quote(e.Kind)+" is not declared")
 		}
-		for _, end := range [2]string{e.A, e.B} {
+		for i, end := range [2]string{e.A, e.B} {
 			if _, has := kindOf[end]; !has {
-				fault(CodeUnknownRef, key, "no node "+strconv.Quote(end))
+				if i == 0 || e.A != e.B { // a self-link to a missing node names it once
+					fault(CodeUnknownRef, key, "no node "+strconv.Quote(end))
+				}
 				ok = false
 			}
 		}
@@ -80,7 +84,9 @@ func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
 			ok = false
 		}
 		if kok {
-			if ok && !domainOK(ek, kindOf[e.A], kindOf[e.B]) {
+			_, aDecl := s.NodeKind(kindOf[e.A])
+			_, bDecl := s.NodeKind(kindOf[e.B])
+			if ok && aDecl && bDecl && !domainOK(ek, kindOf[e.A], kindOf[e.B]) {
 				fault(CodeDomain, key, "node kinds "+kindOf[e.A]+" and "+kindOf[e.B]+" do not fit "+ek.Name)
 				ok = false
 			}
@@ -117,14 +123,19 @@ func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
 			dir[e.Kind][e.A] = append(dir[e.Kind][e.A], e.B)
 		}
 	}
-	for k, c := range in {
-		if ek, _ := s.EdgeKind(k.kind); ek.MaxIn > 0 && c > ek.MaxIn {
-			fault(CodeMaxIn, k.node, strconv.Itoa(c)+" "+k.kind+" edges arrive, at most "+strconv.Itoa(ek.MaxIn))
+	for _, ek := range s.Edges {
+		if ek.MaxIn > 0 {
+			for _, n := range ns {
+				if c := in[kn{ek.Name, n.ID}]; c > ek.MaxIn {
+					fault(CodeMaxIn, n.ID, strconv.Itoa(c)+" "+ek.Name+" edges arrive, at most "+strconv.Itoa(ek.MaxIn))
+				}
+			}
 		}
 	}
-	for kind, adj := range dir {
+	for _, ek := range s.Edges {
+		adj := dir[ek.Name]
 		for _, comp := range loops(adj) {
-			fault(CodeCycle, comp[0], kind+" closes a loop through "+strings.Join(comp, ", "))
+			fault(CodeCycle, comp[0], ek.Name+" closes a loop through "+strings.Join(comp, ", "))
 		}
 	}
 
@@ -288,7 +299,8 @@ func cloneSchema(s Schema) Schema {
 }
 
 // MarshalJSON writes the graph as canonical bytes: {"schema":...,"nodes":[...],"edges":[...]}. It is hand-written
-// (no reflection) so TinyGo can build it; map keys come out sorted and empty fields are left out.
+// (no reflection) so TinyGo can build it; map keys come out sorted and empty fields are left out, except an
+// edge kind's a and b lists, which are written as [] when empty (never null).
 func (g *Graph) MarshalJSON() ([]byte, error) {
 	var b []byte
 	b = append(b, '{')
@@ -430,7 +442,8 @@ func appendMap(b []byte, name string, m map[string]string) []byte {
 
 const hexDigits = "0123456789abcdef"
 
-// appendStr writes s as a JSON string: quotes, backslashes and control bytes escaped, the rest as is.
+// appendStr writes s as a JSON string: quotes, backslashes and control bytes escaped, invalid UTF-8 bytes written as
+// the escape for U+FFFD, the rest as is.
 func appendStr(b []byte, s string) []byte {
 	b = append(b, '"')
 	for i := 0; i < len(s); i++ {
@@ -446,6 +459,14 @@ func appendStr(b []byte, s string) []byte {
 			b = append(b, '\\', 't')
 		case c < 0x20:
 			b = append(b, '\\', 'u', '0', '0', hexDigits[c>>4], hexDigits[c&15])
+		case c >= utf8.RuneSelf:
+			r, size := utf8.DecodeRuneInString(s[i:])
+			if r == utf8.RuneError && size == 1 {
+				b = append(b, "\\ufffd"...)
+			} else {
+				b = append(b, s[i:i+size]...)
+			}
+			i += size - 1
 		default:
 			b = append(b, c)
 		}

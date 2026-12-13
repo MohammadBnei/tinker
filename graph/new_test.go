@@ -37,47 +37,49 @@ func nd(id, kind string) Node { return Node{ID: id, Kind: kind} }
 
 func TestFaults(t *testing.T) {
 	items := []Node{nd("a", "item"), nd("b", "item"), nd("c", "item")}
+	hubItem := []Node{nd("h", "hub"), nd("a", "item")}
 	cases := []struct {
-		code  string
-		at    string
+		name  string
 		nodes []Node
 		edges []Edge
+		want  []string // every fault, as "code at", in report order
 	}{
-		{CodeUnknownKind, "q", []Node{nd("q", "nope")}, nil},
-		{CodeUnknownKind, "nope|a|b", items, []Edge{{Kind: "nope", A: "a", B: "b"}}},
-		{CodeDupNode, "a", append([]Node{nd("a", "item")}, items...), nil},
-		{CodeDupEdge, "to|a|b", items, []Edge{{Kind: "to", A: "a", B: "b", Trust: Checked}, {Kind: "to", A: "a", B: "b", Trust: Checked}}},
-		{CodeUnknownRef, "to|a|zz", items, []Edge{{Kind: "to", A: "a", B: "zz", Trust: Checked}}},
-		{CodeSelfLink, "to|a|a", items, []Edge{{Kind: "to", A: "a", B: "a", Trust: Checked}}},
-		{CodeDomain, "tag|a|b", items, []Edge{{Kind: "tag", A: "a", B: "b"}}},
-		{CodeMaxIn, "c", items, []Edge{{Kind: "to", A: "a", B: "c", Trust: Checked}, {Kind: "to", A: "b", B: "c", Trust: Checked}}},
-		{CodeMaxIn, "a", items, []Edge{{Kind: "near", A: "a", B: "b"}, {Kind: "near", A: "c", B: "a"}, {Kind: "near", A: "a", B: "a2"}}[:2]},
-		{CodeCycle, "a", items, []Edge{{Kind: "to", A: "c", B: "a", Trust: Checked}, {Kind: "to", A: "a", B: "b", Trust: Checked}, {Kind: "to", A: "b", B: "c", Trust: Checked}}},
-		{CodeTrust, "to|a|b", items, []Edge{{Kind: "to", A: "a", B: "b"}}},
-		{CodeTrust, "near|a|b", items, []Edge{{Kind: "near", A: "a", B: "b", Trust: Checked}}},
-		{CodeAttr, "a", []Node{{ID: "a", Kind: "item", Attrs: map[string]string{"y": "1"}}}, nil},
-		{CodeAttr, "tag|h|a", []Node{nd("h", "hub"), nd("a", "item")}, []Edge{{Kind: "tag", A: "h", B: "a", Attrs: map[string]string{"q": "1"}}}},
-		{CodeEvidence, "tag|h|a", []Node{nd("h", "hub"), nd("a", "item")}, []Edge{{Kind: "tag", A: "h", B: "a", Evidence: []Evidence{{Kind: "gossip"}}}}},
+		{"unknown node kind", []Node{nd("q", "nope")}, nil, []string{"unknown-kind q"}},
+		{"unknown edge kind", items, []Edge{{Kind: "nope", A: "a", B: "b"}}, []string{"unknown-kind nope|a|b"}},
+		{"dup node", append([]Node{nd("a", "item")}, items...), nil, []string{"dup-node a"}},
+		{"dup edge", items, []Edge{{Kind: "to", A: "a", B: "b", Trust: Checked}, {Kind: "to", A: "a", B: "b", Trust: Checked}}, []string{"dup-edge to|a|b"}},
+		{"unknown ref", items, []Edge{{Kind: "to", A: "a", B: "zz", Trust: Checked}}, []string{"unknown-ref to|a|zz"}},
+		{"self-link", items, []Edge{{Kind: "to", A: "a", B: "a", Trust: Checked}}, []string{"self-link to|a|a"}},
+		{"self-link to missing node", items, []Edge{{Kind: "to", A: "z", B: "z", Trust: Checked}}, []string{"self-link to|z|z", "unknown-ref to|z|z"}},
+		{"domain", items, []Edge{{Kind: "tag", A: "a", B: "b"}}, []string{"domain tag|a|b"}},
+		{"undeclared end kind skips domain", []Node{nd("q", "nope"), nd("a", "item")}, []Edge{{Kind: "tag", A: "q", B: "a"}}, []string{"unknown-kind q"}},
+		{"max-in", items, []Edge{{Kind: "to", A: "a", B: "c", Trust: Checked}, {Kind: "to", A: "b", B: "c", Trust: Checked}}, []string{"max-in c"}},
+		{"max-in symmetric", append(append([]Node(nil), items...), nd("d", "item")), []Edge{{Kind: "near", A: "a", B: "b"}, {Kind: "near", A: "c", B: "a"}, {Kind: "near", A: "a", B: "d"}}, []string{"max-in a"}},
+		{"cycle", items, []Edge{{Kind: "to", A: "c", B: "a", Trust: Checked}, {Kind: "to", A: "a", B: "b", Trust: Checked}, {Kind: "to", A: "b", B: "c", Trust: Checked}}, []string{"cycle a"}},
+		{"trust missing", items, []Edge{{Kind: "to", A: "a", B: "b"}}, []string{"trust to|a|b"}},
+		{"trust on kind without", items, []Edge{{Kind: "near", A: "a", B: "b", Trust: Checked}}, []string{"trust near|a|b"}},
+		{"node attr", []Node{{ID: "a", Kind: "item", Attrs: map[string]string{"y": "1"}}}, nil, []string{"attr a"}},
+		{"edge attr", hubItem, []Edge{{Kind: "tag", A: "h", B: "a", Attrs: map[string]string{"q": "1"}}}, []string{"attr tag|h|a"}},
+		{"evidence", hubItem, []Edge{{Kind: "tag", A: "h", B: "a", Evidence: []Evidence{{Kind: "gossip"}}}}, []string{"evidence tag|h|a"}},
 	}
 	for _, c := range cases {
-		if c.code == CodeMaxIn && c.at == "a" {
-			// near has MaxIn 2: three edges at a
-			c.edges = []Edge{{Kind: "near", A: "a", B: "b"}, {Kind: "near", A: "c", B: "a"}, {Kind: "near", A: "a", B: "d"}}
-			c.nodes = append(append([]Node(nil), items...), nd("d", "item"))
-		}
 		g, err := New(testSchema(), c.nodes, c.edges)
 		if g != nil {
-			t.Errorf("%s: graph not nil", c.code)
+			t.Errorf("%s: graph not nil", c.name)
 		}
-		found := false
+		var got []string
 		for _, f := range faults(t, err) {
-			if f.Code == c.code && f.At == c.at {
-				found = true
-			}
+			got = append(got, f.Code+" "+f.At)
 		}
-		if !found {
-			t.Errorf("%s at %s: not reported in %v", c.code, c.at, err)
+		if strings.Join(got, "; ") != strings.Join(c.want, "; ") {
+			t.Errorf("%s: faults %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+func TestAppendStrInvalidUTF8(t *testing.T) {
+	if got, want := string(appendStr(nil, "a\xffb\xc3é\x00")), `"a\ufffdb\ufffdé\u0000"`; got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
@@ -128,9 +130,8 @@ func TestClean(t *testing.T) {
 	for _, e := range g.Edges() {
 		keys = append(keys, g.Schema().Key(e.Kind, e.A, e.B))
 	}
-	want := "near|a|c to|a|b to|b|c tag|h|a"
 	// keys sort as strings: near, tag, to
-	want = "near|a|c tag|h|a to|a|b to|b|c"
+	want := "near|a|c tag|h|a to|a|b to|b|c"
 	if strings.Join(keys, " ") != want {
 		t.Errorf("edges %v", keys)
 	}
@@ -195,7 +196,8 @@ func TestMarshalJSON(t *testing.T) {
 	if back.Edges[0].Evidence[0].Say != "a \"quote\"\n" || back.Nodes[1].Attrs["x"] != "1" {
 		t.Errorf("parsed values %+v", back)
 	}
-	// the stdlib encoding of the parsed value is the canonical form (same field order, same omissions)
+	// here no a/b list is empty, so stdlib output happens to match; MarshalJSON writes empty lists as [] where stdlib
+	// would write null, so stdlib output is not the canonical form in general
 	std, _ := json.Marshal(back)
 	if !bytes.Equal(std, b1) {
 		t.Errorf("differs from encoding/json:\n%s\n%s", b1, std)
