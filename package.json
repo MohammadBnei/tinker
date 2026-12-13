@@ -11,7 +11,7 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "lint": "biome ci .",
-    "build": "bun build items.html --outdir dist"
+    "build": "bun build items.html --outdir dist --minify"
   },
   "dependencies": {
     "ngraph.forcelayout": "4.0.0",

@@ -8,6 +8,7 @@
 //
 // A page lists these next to the other presets with `{ ...WORLD_PRESETS, ...LADDER_PRESETS }`.
 
+import type { Item, WorldEvent, WorldShape } from './engine';
 import ladder1 from './presets/ladder-1.json';
 import ladder2 from './presets/ladder-2.json';
 import ladder3 from './presets/ladder-3.json';
@@ -34,7 +35,6 @@ import ladder23 from './presets/ladder-23.json';
 import ladder24 from './presets/ladder-24.json';
 import ladder25 from './presets/ladder-25.json';
 import ladder26 from './presets/ladder-26.json';
-import type { Item, WorldEvent, WorldShape } from './world';
 import { CLUSTER, loadWorld, SERVICES } from './worlds';
 
 export interface LadderStep {

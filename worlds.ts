@@ -1,7 +1,8 @@
 // The preset worlds the pages offer (WORLD_PRESETS): each is presets/<name>.json, the full tick-0 world in canonical
-// form (tick/testdata/record.ts --check keeps it so), loaded through parseWorld. The ladder's steps load the same way.
-// Fixtures only: the engine (world.ts) imports nothing from here.
+// form (tick/testdata/record.ts --check keeps it so), loadWorld below. The ladder's steps load the same way; the wasm engine validates a world when the page loads it.
+// Fixtures only: the engine imports nothing from here.
 
+import type { WorldShape } from './engine';
 import blinkerJson from './presets/blinker.json';
 import clusterJson from './presets/cluster.json';
 import counterJson from './presets/counter.json';
@@ -12,14 +13,9 @@ import queueJson from './presets/queue.json';
 import relay_chainJson from './presets/relay-chain.json';
 import servicesJson from './presets/services.json';
 import two_key_doorJson from './presets/two-key-door.json';
-import { parseWorld, type WorldShape } from './world';
 
-/** A preset's JSON through the only door; a preset that does not parse is a bug in the file. */
-export function loadWorld(json: unknown): WorldShape {
-  const p = parseWorld(json);
-  if (p.ok === true) return p.world;
-  throw new Error(`bad preset: ${(p as { errors: string[] }).errors.join('; ')}`);
-}
+/** A preset's JSON as a world: the presets are canonical (record.ts --check), and the engine's load refuses a bad one. */
+export const loadWorld = (json: unknown): WorldShape => json as WorldShape;
 
 export const ONE_ITEM: WorldShape = loadWorld(one_itemJson);
 export const RELAY_CHAIN: WorldShape = loadWorld(relay_chainJson);

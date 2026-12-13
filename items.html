@@ -218,6 +218,53 @@
         outline: 1px solid #e6edf3;
       }
       /* Leader lines (ggrepel's segments): faint, bright for the chosen or hovered label. Under the labels. */
+      /* The chosen mark's card (cardsDom.ts): hangs from the mark's top, over the map, under the sheets. */
+      #cards {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+      }
+      #cards .card {
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 140px;
+        padding: 3px 6px;
+        border-radius: 8px;
+        background: rgba(13, 17, 23, 0.9);
+        border: 1px solid #e6edf3;
+        font: 12px/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        pointer-events: auto;
+        cursor: pointer;
+        will-change: transform, opacity;
+      }
+      #cards .card[hidden] {
+        display: none;
+      }
+      #cards .card::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -5px;
+        transform: translateX(-50%);
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 5px solid rgba(13, 17, 23, 0.9);
+      }
+      #cards .card .chip {
+        position: static;
+        min-width: 0;
+        min-height: 0;
+        padding: 0 4px;
+        border: 0;
+        border-radius: 4px;
+        background: #30363d;
+        font: 10px/1.4 system-ui, sans-serif;
+      }
       #leaders {
         position: fixed;
         inset: 0;
@@ -765,6 +812,7 @@
     ></canvas>
     <svg id="leaders" class="wait" aria-hidden="true"></svg>
     <div id="labels" class="wait"></div>
+    <div id="cards"></div>
     <div id="chips"></div>
     <div id="hud">
       <!-- The ladder's step (ladder.ts), shown on a Learn step only: Portal 2's chamber sign (the number and the one new

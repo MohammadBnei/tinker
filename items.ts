@@ -16,11 +16,25 @@
 // fixed order, never per tick or per panel (layoutLabels): a tap target stays where the finger found it, and the
 // card, the list and the menu are sheets over the map. One sheet at a time (Material bottom sheets).
 
+import wasmUrl from './assets/tinker.wasm' with { type: 'file' };
+import { createCardsDom } from './cardsDom';
+import {
+  type Engine,
+  frame,
+  type ItemDraw,
+  loadEngine,
+  type NodeState,
+  type NodeView,
+  type Route,
+  type View,
+  type ViewModel,
+  type Wish,
+  type WorldEvent,
+  type WorldShape,
+} from './engine';
 import { LADDER, LADDER_PRESETS } from './ladder';
 import { createLayoutAuthority } from './layout';
-import { createModel } from './model';
-import { type ItemDraw, type NodeState, type NodeView, present, type ViewModel, whyCard } from './present';
-import { createSpikeRenderer, type Box as MarkBox, TOKEN_SIZE, TOY_CAP } from './render';
+import { createModel, createSpikeRenderer, type Box as MarkBox, TOKEN_SIZE, TOY_CAP } from './render';
 import type { Form } from './style';
 import {
   GLYPH_ICON,
@@ -33,8 +47,25 @@ import {
   themeFor,
 } from './theme';
 import { keyColour, ONE_X_TICK_MS } from './tokens';
-import { eventLine, OWNER, type Route, step, told, type Wish, type WorldEvent, type WorldShape } from './world';
 import { ONE_ITEM, WORLD_PRESETS } from './worlds';
+
+// The engine is the wasm (engine.ts): a page that cannot load it says so and stops, never a blank page.
+let engine: Engine;
+try {
+  engine = await loadEngine(wasmUrl);
+} catch (e) {
+  const msg = document.createElement('p');
+  msg.setAttribute('role', 'alert');
+  msg.style.cssText = 'position:fixed;inset:0;margin:0;padding:2em;background:#0b0f14;color:#e6edf3;z-index:99';
+  msg.textContent = `The engine did not load, so there is nothing to show: ${e instanceof Error ? e.message : String(e)}`;
+  document.body.append(msg);
+  throw e;
+}
+
+/** A told node keeps its claims: every When and every state Thing (the page's one actor is the owner). */
+const told = (n: WorldShape['nodes'][number]): boolean =>
+  n.form === 'When' || (n.form === 'Thing' && n.behaviour === 'state');
+const OWNER = 'owner';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const statusEl = document.getElementById('status') as HTMLElement;
@@ -147,7 +178,8 @@ presetEl.addEventListener('change', () => {
   location.search = `?preset=${encodeURIComponent(presetEl.value)}`;
 });
 
-let world: WorldShape = start;
+engine.words(WORDS);
+let world: WorldShape = engine.load(start); // the core's own copy: canonical, with its tick-0 items kept for reset
 let log: WorldEvent[] = []; // this run's events (since the last reset): present() reads them
 let wishes: Wish[] = []; // made during the current tick, ingested by the next step
 let focus: string | undefined; // the focused item's subject: a gated press acts on it when it waits there
@@ -165,7 +197,16 @@ let lastTickAt = 0;
 // leaving the node instead of sitting inside its sphere.
 const STEP_MS = 700;
 let stepAt = -Infinity;
-let vm: ViewModel = present(world, log, { frac, focus, words: WORDS });
+// The view comes from the engine once per tick or focus change (a step or reset bumps `rev`); every frame places the
+// items inside their tick (engine.ts frame).
+let rev = 0;
+let seen: { key: string; view: View } | undefined;
+function viewOf(): View {
+  const key = `${rev}|${focus ?? ''}`;
+  if (seen?.key !== key) seen = { key, view: engine.view(focus) };
+  return seen.view;
+}
+let vm: ViewModel = frame(viewOf(), frac, focus);
 
 /**
  * The ladder screen (ladder.ts, on a Learn step only), from shipped puzzle games: Portal 2's chamber sign ("step 3 of
@@ -368,11 +409,10 @@ function askChoices(c: NonNullable<(typeof LADDER)[number]['choices']>): void {
 }
 
 // The renderer draws an old-model copy of the world's nodes and links, with the same ids.
-const model = createModel({ empty: true });
-model.wish('restore', {
+const model = createModel(
   // Each form takes the theme's shape; a wait or a Thing with a timer takes rule 'wait' and its delay, for its
   // drain arc.
-  things: world.nodes.map((n) => ({
+  world.nodes.map((n) => ({
     id: n.id,
     form: SANDBOX_THEME.form[n.form].shape as Form,
     rule:
@@ -382,14 +422,14 @@ model.wish('restore', {
     ...(n.outcome && { outcome: n.outcome }),
   })),
   // A NOT cause ends in a bar, not an arrowhead (R7): the old model's `clear` look.
-  links: world.links.map((l) => ({
+  world.links.map((l) => ({
     id: l.id,
     a: l.a,
     b: l.b,
     kind: l.kind === 'flow' ? 'flows' : l.kind === 'cause' ? 'causes' : 'related',
     ...(l.not && { clear: true }),
   })),
-});
+);
 const layout = createLayoutAuthority(model);
 layout.setFit(1);
 // The owner's toy layout (a drag moves a mark: the projector's layout only, never the world), kept per preset. Storage
@@ -428,6 +468,10 @@ function savedLayout(): Placed {
 const moved: Placed = savedLayout();
 for (const n of world.nodes) layout.place(n.id, moved[n.id] ?? { x: n.x, z: n.z });
 const view = createSpikeRenderer(canvas, model, layout, true);
+// The chosen mark hangs a card from its top (cards.ts places it, cardsDom.ts draws it): the why card's anchor on the map.
+// Its own selection, not the renderer's: the mark takes no halo for it.
+const cardScene = { ...model, state: { hovered: null, selected: null as string | null } };
+const cards = createCardsDom(document.getElementById('cards') as HTMLElement, (id) => focusNode(id));
 // Each preset node's toy (theme.ts themeFor), drawn in place of its form once loaded; an unskinned node keeps its form.
 const theme = themeFor(world);
 const skins = Object.fromEntries(
@@ -535,7 +579,7 @@ addEventListener('resize', () => {
 
 const glyphOf = (state: NodeState): string => SANDBOX_THEME.nodeState[state].glyph ?? '';
 const hex6 = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
-const hex = (key: string): string => hex6(keyColour(key));
+const hex = (slot: number): string => hex6(keyColour(slot));
 
 // One label per mark: glyph, label, count (a gate: `3/3 ≥2`). aria-hidden: the list twin is what a screen reader
 // reads. A world state's label is its switch, a real button: a tap switches it at the next tick.
@@ -857,7 +901,7 @@ function syncChips(): void {
       el = document.createElement('button');
       el.type = 'button';
       el.className = 'chip';
-      el.style.borderColor = hex(i.key);
+      el.style.borderColor = hex(i.slot);
       el.addEventListener('click', () => focusItem(subject));
       chipsEl.append(el);
       chips.set(i.chip, el);
@@ -926,11 +970,10 @@ hintEl.addEventListener('click', () => {
 });
 
 function advance(): void {
-  const r = step(world, wishes);
-  world = r.world;
+  log.push(...engine.step(wishes));
+  world = engine.world();
+  rev++;
   wishes = [];
-  log.push(...r.events);
-  for (const e of r.events) console.debug('[items]', eventLine(e));
   checkLadder();
   show();
 }
@@ -958,7 +1001,7 @@ const isPaused = (): boolean => !playing && world.tick > 0;
 const headline = (): string => (isPaused() ? pausedStatus(vm.status) : vm.status);
 let spoken = '';
 function show(): void {
-  vm = present(world, log, { frac, focus, words: WORDS });
+  vm = frame(viewOf(), frac, focus);
   buildStacks();
   const status = headline();
   if (statusEl.dataset.text !== `${status}|${phone}`) {
@@ -1092,9 +1135,7 @@ function show(): void {
 }
 
 /** Each node's state and count at the start: a node that still reads so, idle, is quiet on a phone. */
-const startLook = new Map(
-  present(start, [], { frac: 0, words: WORDS }).nodes.map((n) => [n.id, `${n.state}|${n.count ?? ''}`]),
-);
+const startLook = new Map(engine.view().nodes.map((n) => [n.id, `${n.state}|${n.count ?? ''}`]));
 /**
  * Each machine's plate (play-test round 5: on a phone a machine read as three loose objects, toy, timers and switch,
  * and its place had no name). A room (a place with a capacity) takes the told nodes its flows read (their guard
@@ -1551,7 +1592,7 @@ function timerCard(id: string): { lines: string[]; links: string[] } | undefined
   const delay = n.params?.delay as number;
   const k = vm.nodes.find((x) => x.id === id)?.count?.split('/')[0];
   const on = world.claims.some((c) => c.node === id);
-  const why = whyCard(world, log, { node: id }, WORDS);
+  const why = engine.why({ node: id });
   // The why lines hold the count already: the head then says only what the timer does, so the count is said once.
   const head = why.lines.length
     ? `${nameOf(id)} ${on ? 'is on' : `goes on after ${delay} ticks`}`
@@ -1593,7 +1634,7 @@ function showCard(): void {
     lines = [headline(), tickEl.textContent ?? ''];
     cardLinks = [];
   } else if (item && focus) {
-    const why = whyCard(world, log, focus, WORDS);
+    const why = engine.why({ subject: focus });
     // The name as everywhere (`#1`); the version only here, where it matters (it rises with each round).
     const v = Number(item.key.split('@')[1] ?? 1);
     title = `#${focus}${v > 1 ? ` · version ${v}` : ''}`;
@@ -1643,7 +1684,7 @@ function showCard(): void {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'chip';
-        b.style.borderColor = hex(i.key);
+        b.style.borderColor = hex(i.slot);
         b.textContent = `#${subjectOf(i.key)}`;
         b.addEventListener('click', () => {
           focusItem(i.key);
@@ -1721,7 +1762,8 @@ stepBtn.addEventListener('click', stepOnce);
 document.getElementById('reset')?.addEventListener('click', () => {
   clearTimeout(batch);
   unlight();
-  world = start;
+  world = engine.reset();
+  rev++;
   log = [];
   wishes = [];
   focus = undefined;
@@ -2382,10 +2424,12 @@ function loop(now: number): void {
   } else if (stepAt > 0) {
     frac = 1;
   }
-  vm = present(world, log, { frac, focus, words: WORDS });
+  vm = frame(viewOf(), frac, focus);
   // The focus is a subject, so a token stays focused when its version rises.
   view.setItems(focus === undefined ? vm.items : vm.items.map((i) => ({ ...i, focused: isFocused(i) })));
   view.frame(now / 1000);
+  cardScene.state.selected = vm.items.find(isFocused)?.node ?? picked ?? null;
+  cards.update({ model: cardScene, mode: 'build', sim: null, screenOf: view.screenOf, labelMode: 'selected' });
   tokenCount = 0;
   const chipBoxes: Box[] = [];
   const put = (el: HTMLElement, box: Box): void => {
