@@ -12,18 +12,18 @@ service:
   port: 8080
 
 # Public page: no forwardAuth. The chart's baseline (origin lock, rate limit,
-# headers) stays on. CSP is set by nginx (nginx.conf). Traefik overwrites the
-# backend's Referrer-Policy, so it is set here to match nginx's.
+# headers) stays on. CSP is set by the embedded Go server (cmd/site). Traefik overwrites the
+# backend's Referrer-Policy, so it is set here to match the server's.
 ingress:
   baseline:
     headers:
       referrerPolicy: no-referrer
 
-# nginx-unprivileged runs as 101 and needs a writable /tmp (pid, temp paths).
+# distroless static:nonroot runs as 65532; the server writes nothing.
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 101
-  fsGroup: 101
+  runAsUser: 65532
+  fsGroup: 65532
   seccompProfile:
     type: RuntimeDefault
 securityContext:
@@ -32,14 +32,6 @@ securityContext:
   capabilities:
     drop: [ALL]
 
-extraVolumes:
-  - name: tmp
-    emptyDir:
-      sizeLimit: 16Mi
-extraVolumeMounts:
-  - name: tmp
-    mountPath: /tmp
-
 resources:
   requests:
     cpu: 10m
@@ -47,7 +39,7 @@ resources:
   limits:
     memory: 64Mi
 
-# nginx has no /healthz; the page itself is the readiness check.
+# No /healthz: the page itself is the readiness check.
 readinessProbe:
   enabled: true
   path: /
