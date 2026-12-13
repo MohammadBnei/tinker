@@ -20,10 +20,7 @@
   "view": {
     "3": {
       "fill": {
-        "oven": [
-          2,
-          3
-        ]
+        "oven": [2, 3]
       },
       "status": "#1 in oven (2 of 3)",
       "detail": {
@@ -31,5 +28,5 @@
       }
     }
   },
-  "final": {"seq":6,"tick":6}
+  "final": { "seq": 6, "tick": 6 }
 }
