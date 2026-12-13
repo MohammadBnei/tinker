@@ -14,7 +14,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'helm/**'
+      - "helm/**"
 
 # Forgejo honours only workflow-level concurrency: a main run queues, so a
 # build whose release tag is pushed is never cut.
