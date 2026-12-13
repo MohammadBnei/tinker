@@ -123,9 +123,12 @@ func TestNewReportsSchemaFaultsFirst(t *testing.T) {
 
 // TestNoSyscallJS keeps the core buildable by native hosts and TinyGo alike: it never imports syscall/js.
 func TestNoSyscallJS(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not on PATH")
+	}
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {
-		t.Skipf("go list unavailable: %v", err)
+		t.Fatalf("go list: %v", err)
 	}
 	for _, p := range strings.Fields(string(out)) {
 		if p == "syscall/js" {

@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"git.bnei.dev/MohammadBnei/tinker/graph"
 )
 
 func TestSchemaChecks(t *testing.T) {
@@ -15,11 +17,43 @@ func TestSchemaChecks(t *testing.T) {
 	}
 }
 
+// TestEdgeKindEndpoints builds one valid edge of each kind and refuses the wrong endpoint kinds.
+func TestEdgeKindEndpoints(t *testing.T) {
+	kinds := map[string]string{"src": KindSource, "thing": KindThing, "state": KindState, "btn": KindButton, "clock": KindClock, "q": KindQueue}
+	var nodes []graph.Node
+	for id, k := range kinds {
+		nodes = append(nodes, graph.Node{ID: id, Kind: k, Attrs: map[string]string{AttrOrd: "0", AttrLabel: id, AttrX: "0", AttrZ: "0"}})
+	}
+	cases := []struct {
+		name string
+		e    graph.Edge
+		ok   bool
+	}{
+		{"flow", graph.Edge{Kind: EdgeFlow, A: "src", B: "q"}, true},
+		{"cause", graph.Edge{Kind: EdgeCause, A: "btn", B: "state"}, true},
+		{"wish", graph.Edge{Kind: EdgeWish, A: "thing", B: "btn"}, true},
+		{"flow into source", graph.Edge{Kind: EdgeFlow, A: "q", B: "src"}, false},
+		{"cause into button", graph.Edge{Kind: EdgeCause, A: "state", B: "btn"}, false},
+		{"cause into clock", graph.Edge{Kind: EdgeCause, A: "state", B: "clock"}, false},
+		{"wish from source", graph.Edge{Kind: EdgeWish, A: "src", B: "btn"}, false},
+		{"wish from state", graph.Edge{Kind: EdgeWish, A: "state", B: "btn"}, false},
+	}
+	for _, c := range cases {
+		_, err := graph.New(Schema, nodes, []graph.Edge{c.e})
+		if (err == nil) != c.ok {
+			t.Errorf("%s: ok=%v, err=%v", c.name, c.ok, err)
+		}
+	}
+}
+
 // TestImportFence keeps the core small and TinyGo-safe: none of these may appear anywhere in its dependencies.
 func TestImportFence(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not on PATH")
+	}
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {
-		t.Skipf("go list unavailable: %v", err)
+		t.Fatalf("go list: %v", err)
 	}
 	ban := map[string]bool{"encoding/json": true, "reflect": true, "fmt": true, "regexp": true, "syscall/js": true}
 	for _, p := range strings.Fields(string(out)) {
