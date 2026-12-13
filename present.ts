@@ -7,6 +7,8 @@
 // It exports names, never looks: a projector maps every name to its own colour, glyph and shape with a `Theme`, and
 // `checkTheme` holds every theme to the same rules.
 
+import { NODE_STATES, type NodeState } from './engine';
+import { KEY_SLOTS, type KeySlot, MARKS, type Mark, SLOTS, STATUSES, type Status } from './theme';
 import {
   BEHAVIOURS,
   type Behaviour,
@@ -73,8 +75,7 @@ export interface ItemDraw {
  * - idle. An item resting at a place leaves it idle: its token shows where it is.
  * A projector's Theme gives each its look (checkTheme: a hue only where it is a status's, never without a glyph).
  */
-export const NODE_STATES = ['idle', 'held', 'waiting', 'yourTurn', 'win', 'fail'] as const;
-export type NodeState = (typeof NODE_STATES)[number];
+export { NODE_STATES, type NodeState } from './engine';
 
 export interface NodeView {
   id: string;
@@ -1367,22 +1368,7 @@ export function whyCard(
   return { lines, links: [...links] };
 }
 
-/** What a status names: done well, still going, done badly, run out. */
-export const STATUSES = ['ok', 'pending', 'failed', 'expired'] as const;
-export type Status = (typeof STATUSES)[number];
-
-/**
- * Marks beside a node's state: no data yet and old data (a host sets them per id from its feed, never in the log),
- * and `switch`, on a world state Thing the owner may switch.
- */
-export const MARKS = ['unknown', 'stale', 'switch'] as const;
-export type Mark = (typeof MARKS)[number];
-
-/** The slots an item's key falls into: items in different slots are told apart by their look. */
-export const KEY_SLOTS = ['slot1', 'slot2', 'slot3', 'slot4'] as const;
-export type KeySlot = (typeof KEY_SLOTS)[number];
-/** N, the number of identity slots: an item's `slot` is 0..SLOTS-1. */
-export const SLOTS = KEY_SLOTS.length;
+export { KEY_SLOTS, type KeySlot, MARKS, type Mark, SLOTS, STATUSES, type Status } from './theme';
 
 /**
  * An item's identity slot, 0..SLOTS-1: a fixed hash of its subject (h = h * 31 + code unit, unsigned 32-bit) mod

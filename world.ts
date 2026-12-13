@@ -14,161 +14,47 @@
 // The names this library exports: every closed set is a `const` array plus its union, so a projector maps each name
 // to its own look (present.ts `Theme`) and a new name breaks an old theme loudly. No colour lives here.
 
-export type Outcome = 'win' | 'fail';
+import {
+  type Behaviour,
+  type Claim,
+  type Form,
+  type Item,
+  type Link,
+  type Node,
+  type Outcome,
+  type Params,
+  type Ref,
+  ROUTES,
+  type Route,
+  type Scope,
+  type Wish,
+  type WorldEvent,
+  type WorldShape,
+} from './engine';
 
-export const FORMS = ['Thing', 'Store', 'When'] as const;
-export type Form = (typeof FORMS)[number];
-
-/**
- * What a node does. Thing: none (a place), press (a source: items begin here), state (a fact that latches).
- * Store: queue (a FIFO place). When: press (a button: a granted press holds for one tick), any, all (k of n),
- * clock, count, wait (its inputs held for N ticks).
- */
-export const BEHAVIOURS = ['press', 'state', 'queue', 'any', 'all', 'clock', 'count', 'wait'] as const;
-export type Behaviour = (typeof BEHAVIOURS)[number];
-
-export const LINK_KINDS = ['flow', 'cause', 'wish'] as const;
-export type LinkKind = (typeof LINK_KINDS)[number];
-
-/** world: one claim, key ''. item: one claim per live key. */
-export type Scope = 'world' | 'item';
-
-/** The numbers a behaviour takes: exactly these, as integers, and only on that behaviour. */
-export interface Params {
-  /** Plain Thing (optional) and Store (required): how many items it holds, counting those in transit to it. */
-  capacity?: number;
-  /** Plain Thing: an item that arrives at t may leave from t + delay. wait: every input held for delay ticks. */
-  delay?: number;
-  /** all: holds when at least k inputs read true at t-1 (no k: every input). */
-  k?: number;
-  /** clock: holds at t (t >= 1) when t % period === phase. */
-  period?: number;
-  phase?: number;
-  /** count: holds from the nth rise of its inputs, per subject. */
-  n?: number;
-}
-
-export interface Node {
-  id: string;
-  form: Form;
-  behaviour?: Behaviour;
-  label: string;
-  x: number;
-  z: number;
-  params?: Params;
-  /** A plain Thing only: an item that arrives here ends with this outcome and never moves again. */
-  outcome?: Outcome;
-  /** A wish link's authority only: what to do when an item waits here. */
-  prompt?: string;
-  /** A cause-fed source only: the subject of the item its rise spawns or pushes. */
-  subject?: string;
-  /** A node that holds items only: the rule that picks among its open out-flows (ROUTE_RULES); none: `first-fit`. */
-  route?: Route;
-  /**
-   * A world state Thing only: it holds from the first world (R4b). A switch is named by its healthy fact
-   * (`node-1 online`), on at the start; the owner turning it off is the fault. Then it latches as any state.
-   */
-  start?: 'on';
-}
-
-export interface Link {
-  id: string;
-  /** flow: moves items, one tick per link. cause: carries a claim, one tick per link. wish: an actor may press. */
-  kind: LinkKind;
-  a: string;
-  b: string;
-  /** flow only: terms that must read true at t-1, `x` or `!x` (x a When or a state Thing). */
-  when?: string[];
-  /** flow only: only items that began at this source take this flow. */
-  from?: string;
-  /** flow only: the item's version rises by one as it departs, and its old key is revoked. */
-  bump?: true;
-  /**
-   * cause into an any or all, or into a wait from a world fact (R8): the input reads "does not hold at t-1". A
-   * wait counts a NOT input from the tick its node fell (`mem['off/<node>']`; never held: since 0).
-   */
-  not?: true;
-  /** wish to a button only: a press is granted only for an item parked here at the end of t-1. */
-  authority?: string;
-}
-
-export interface Item {
-  /** Identity: one item per subject for its whole life. */
-  subject: string;
-  version: number;
-  /** A node id (parked) or a flow link id (in transit). */
-  at: string;
-  /** The tick it arrived at `at` (parked) or departed along `at` (in transit). */
-  since: number;
-  /** The source it began at; it never changes. */
-  from: string;
-  /** In transit only: since + 1. */
-  arrive?: number;
-  /** Parked at a Thing with a delay only: the tick it may leave. */
-  waitUntil?: number;
-  ending?: Outcome;
-}
-
-/** A claim that holds: told node `node` for key `key` ('' = world scope), on since tick `since`. */
-export interface Claim {
-  node: string;
-  key: string;
-  since: number;
-}
-
-export interface WorldShape {
-  v: 5;
-  tick: number;
-  /** The real length of a tick, in seconds. */
-  tickSeconds: number;
-  nodes: Node[];
-  links: Link[];
-  items: Item[];
-  /** Told claims only (every When and every state Thing); place claims are read from the items. */
-  claims: Claim[];
-  /** The `node|key` claims that went off at the last step. */
-  fell: string[];
-  /**
-   * A count's rises per `node|subject` ('' subject for world scope). `off/<node>`: the tick a world fact that feeds a
-   * wait through a NOT fell (R8), kept while it does not hold; none: it has not held since the first world.
-   */
-  mem: Record<string, number>;
-  /** The number of events emitted so far. */
-  seq: number;
-}
-
-/**
- * A wish made during a tick. On a source `key` names the subject; on a button the item the grant is for
- * (`101` or `101@2`). With `set`, an owner switch of a world state (no wish link needed).
- */
-export interface Wish {
-  target: string;
-  actor: string;
-  key?: string;
-  set?: boolean;
-}
-
-/** What made a switch: a node's claim for a key at a tick, an actor (key ''), or `ended` (node ''). */
-export interface Ref {
-  node: string;
-  key: string;
-  tick: number;
-}
-
-export type WorldEvent =
-  | { t: 'refused'; tick: number; wish: Wish; reason: string }
-  /** `again`: the subject's item had ended, so this rise is a new incarnation under the same subject (R10a). */
-  | { t: 'spawned'; tick: number; key: string; at: string; by: Ref; again?: true }
-  | { t: 'arrived'; tick: number; key: string; at: string }
-  | { t: 'ended'; tick: number; key: string; outcome: Outcome }
-  | { t: 'claim'; tick: number; node: string; key: string; on: boolean; by: Ref[] }
-  | { t: 'departed'; tick: number; key: string; link: string; arrive: number; via: string[]; past: string[] }
-  /** `version`: the subject's version at the start of the step. `claims`: what it still held, `node(key)`. */
-  | { t: 'revoked'; tick: number; subject: string; version: number; claims: string[] };
-
-/** Every event kind, in the order of WorldEvent (world.test.ts checks the two agree). */
-export const EVENT_KINDS = ['refused', 'spawned', 'arrived', 'ended', 'claim', 'departed', 'revoked'] as const;
-export type EventKind = WorldEvent['t'];
+export {
+  BEHAVIOURS,
+  type Behaviour,
+  type Claim,
+  EVENT_KINDS,
+  type EventKind,
+  FORMS,
+  type Form,
+  type Item,
+  LINK_KINDS,
+  type Link,
+  type LinkKind,
+  type Node,
+  type Outcome,
+  type Params,
+  type Ref,
+  ROUTES,
+  type Route,
+  type Scope,
+  type Wish,
+  type WorldEvent,
+  type WorldShape,
+} from './engine';
 
 /** An out-flow a parked item may take now (its terms read true, its target has room), and that room. */
 export interface RouteOption {
@@ -183,10 +69,6 @@ export interface RouteOption {
  * changes none of them, and returns one of `open`.
  */
 export type RouteRule = (open: readonly RouteOption[], item: Item, world: WorldShape) => RouteOption;
-
-/** The routing rules a place may name, by name. */
-export const ROUTES = ['first-fit', 'least-loaded'] as const;
-export type Route = (typeof ROUTES)[number];
 
 /**
  * The routing registry, the one place a rule is added. `first-fit`: the first open out-flow in link order (the

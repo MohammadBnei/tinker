@@ -2,17 +2,26 @@
 // then the same looks as the numbers three.js and the old `/` page read, and the page's own neutrals, which
 // name nothing in the library. Pure: no three.js and no DOM. theme.test.ts runs checkTheme on it.
 
-import type { LinkKind as ModelLinkKind } from './model';
-import {
-  KEY_SLOTS,
-  type KeySlot,
-  type LineTexture,
-  NODE_STATES,
-  type NodeState,
-  STATUSES,
-  type Status,
-  type Theme,
-} from './present';
+import { NODE_STATES, type NodeState } from './engine';
+import type { LineTexture, Theme } from './present';
+import type { LinkKind as ModelLinkKind } from './render';
+
+/** What a status names: done well, still going, done badly, run out. */
+export const STATUSES = ['ok', 'pending', 'failed', 'expired'] as const;
+export type Status = (typeof STATUSES)[number];
+
+/**
+ * Marks beside a node's state: no data yet and old data (a host sets them per id from its feed, never in the log),
+ * and `switch`, on a world state Thing the owner may switch.
+ */
+export const MARKS = ['unknown', 'stale', 'switch'] as const;
+export type Mark = (typeof MARKS)[number];
+
+/** The slots an item's key falls into: items in different slots are told apart by their look. */
+export const KEY_SLOTS = ['slot1', 'slot2', 'slot3', 'slot4'] as const;
+export type KeySlot = (typeof KEY_SLOTS)[number];
+/** N, the number of identity slots: an item's `slot` is 0..SLOTS-1. */
+export const SLOTS = KEY_SLOTS.length;
 
 // Okabe-Ito blue, orange and vermillion for the statuses, a neutral grey for expired. Saturated hue is status's
 // alone: an item's identity is its slot's shape (IDENTITY_SHAPES), and its key tint is muted (checkIdentity).
