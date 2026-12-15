@@ -8,6 +8,11 @@ linters:
   settings:
     dupl: { threshold: 100 }
     nestif: { min-complexity: 5 }
+  exclusions:
+    rules:
+      # unused does not count //go:wasmexport functions as used, so every export would read as dead.
+      - path: cmd/tinkerwasm/main.go
+        linters: [unused]
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
