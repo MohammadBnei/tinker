@@ -39,7 +39,7 @@ func TestExportV5(t *testing.T) {
 // Ids sort against ord from the eleventh node on: the export follows ord, as an integer.
 func TestExportFollowsOrd(t *testing.T) {
 	var ns []graph.Node
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		ns = append(ns, nd("n"+strconv.Itoa(11-i), KindThing)) // n11 first ... n0 last
 	}
 	for i := range ns {

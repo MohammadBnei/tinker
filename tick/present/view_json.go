@@ -24,7 +24,7 @@ func boo(b []byte, k string, v bool) []byte { return strconv.AppendBool(field(b,
 // list writes n items with write, as a JSON array.
 func list(b []byte, n int, write func(b []byte, i int) []byte) []byte {
 	b = append(b, '[')
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if i > 0 {
 			b = append(b, ',')
 		}

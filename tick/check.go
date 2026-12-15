@@ -91,7 +91,7 @@ func intAttr(s string) (int, bool) {
 }
 
 func idOK(s string) bool {
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		c := s[i]
 		alnum := c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 		if !alnum && (i == 0 || !strings.ContainsRune(":._-", rune(c))) {
@@ -133,7 +133,7 @@ func ParseKey(s string) (subject string, version int, ok bool) {
 		if v == "" || v[0] == '0' {
 			return "", 0, false
 		}
-		for j := 0; j < len(v); j++ {
+		for j := range len(v) {
 			if v[j] < '0' || v[j] > '9' {
 				return "", 0, false
 			}

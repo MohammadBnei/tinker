@@ -36,7 +36,7 @@ func play(t *testing.T, s story) (lines []string, events []string, final tick.Ma
 	if err != nil {
 		t.Fatal(err)
 	}
-	for tk := 0; tk < s.Ticks; tk++ {
+	for tk := range s.Ticks {
 		var wishes []tick.Wish
 		for _, p := range s.Presses {
 			if p.At == tk {

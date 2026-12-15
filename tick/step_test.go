@@ -59,7 +59,7 @@ func start(g *graph.Graph) Marking {
 // play steps m for ticks, with at[t] as the wishes of tick t, and returns the final marking and the event lines.
 func play(g *graph.Graph, m Marking, ticks int, at map[int][]Wish) (Marking, []string) {
 	var out []string
-	for t := 0; t < ticks; t++ {
+	for t := range ticks {
 		var evs []Event
 		m, evs = Step(g, m, at[t], nil)
 		for _, e := range evs {

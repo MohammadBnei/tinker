@@ -42,7 +42,7 @@ func play(t *testing.T, world []byte, ticks int, at map[int][]tick.Wish) *run {
 	}
 	r := &run{g: g, ms: []tick.Marking{m}, logs: [][]tick.Event{nil}}
 	var log []tick.Event
-	for tk := 0; tk < ticks; tk++ {
+	for tk := range ticks {
 		var es []tick.Event
 		m, es = tick.Step(g, m, at[tk], nil)
 		log = append(log, es...)

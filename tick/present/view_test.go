@@ -83,7 +83,7 @@ func playViews(t *testing.T, s viewStory) [][]byte {
 	}
 	var log []tick.Event
 	var out [][]byte
-	for tk := 0; tk < s.Ticks; tk++ {
+	for tk := range s.Ticks {
 		var wishes []tick.Wish
 		for _, p := range s.Presses {
 			if p.At == tk {

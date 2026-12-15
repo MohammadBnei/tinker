@@ -191,7 +191,7 @@ func TestResetCluster(t *testing.T) {
 	want := tick.ExportV5(g, m)
 	// run a few ticks, then Reset
 	cur := m
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		cur, _ = tick.Step(g, cur, nil, nil)
 	}
 	if bytes.Equal(tick.ExportV5(g, cur), want) {
