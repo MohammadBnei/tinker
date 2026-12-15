@@ -102,7 +102,6 @@ func WhyCard(g *graph.Graph, m tick.Marking, log []tick.Event, what Entry, words
 
 	switch {
 	case hasItem && first.Parked:
-		rest = nil
 		bs := first.Blockers
 		for _, l := range f.w.WaysOut(item) {
 			addLink(l.ID)

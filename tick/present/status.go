@@ -220,7 +220,7 @@ func (f *facts) statusText(label func(string) string) string {
 			named[h] = true
 			chips = append(chips, "#"+h)
 		}
-		todo := ""
+		var todo string
 		if n, ok := f.g.Node(gate); ok && n.Attrs[tick.AttrPrompt] != "" {
 			todo = n.Attrs[tick.AttrPrompt]
 		} else {
