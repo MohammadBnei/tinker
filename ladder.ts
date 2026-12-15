@@ -37,7 +37,7 @@ import ladder25 from './presets/ladder-25.json';
 import ladder26 from './presets/ladder-26.json';
 import { CLUSTER, loadWorld, SERVICES } from './worlds';
 
-export interface LadderStep {
+interface LadderStep {
   /** The preset name, `ladder-<n>`; a story's `preset`. */
   id: string;
   title: string;

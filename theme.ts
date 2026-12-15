@@ -6,30 +6,27 @@ import { type Behaviour, type Form, type LinkKind, NODE_STATES, type NodeState }
 import type { LinkKind as ModelLinkKind } from './render';
 
 /** What a status names: done well, still going, done badly, run out. */
-export const STATUSES = ['ok', 'pending', 'failed', 'expired'] as const;
+const STATUSES = ['ok', 'pending', 'failed', 'expired'] as const;
 export type Status = (typeof STATUSES)[number];
 
 /**
  * Marks beside a node's state: no data yet and old data (a host sets them per id from its feed, never in the log),
  * and `switch`, on a world state Thing the owner may switch.
  */
-export const MARKS = ['unknown', 'stale', 'switch'] as const;
-export type Mark = (typeof MARKS)[number];
+const MARKS = ['unknown', 'stale', 'switch'] as const;
+type Mark = (typeof MARKS)[number];
 
 /** The slots an item's key falls into: items in different slots are told apart by their look. */
 export const KEY_SLOTS = ['slot1', 'slot2', 'slot3', 'slot4'] as const;
-export type KeySlot = (typeof KEY_SLOTS)[number];
-/** N, the number of identity slots: an item's `slot` is 0..SLOTS-1. */
-export const SLOTS = KEY_SLOTS.length;
-
+type KeySlot = (typeof KEY_SLOTS)[number];
 /** One name's look: a hue (`#rrggbb`), a glyph and a shape, each the projector's own. */
-export interface Look {
+interface Look {
   hue?: string;
   glyph?: string;
   shape?: string;
 }
 
-export type LineTexture = 'solid' | 'dashed' | 'dotted';
+type LineTexture = 'solid' | 'dashed' | 'dotted';
 
 /**
  * A projector's looks for every name the library exports (Go's tick/present/theme.Check owns the coverage and glyph
@@ -179,12 +176,11 @@ export function skinOf(theme: Theme, n: { id: string; form: string; behaviour?: 
  * Identity, research option A (identity-vs-status-research.md): an item's slot (tick/present slot, 0..SLOTS-1)
  * picks its token's shape, as Mini Metro's passengers and Kiali's node kinds are told apart by shape, not hue.
  */
-export const IDENTITY_SHAPES = ['circle', 'triangle', 'square', 'diamond'] as const;
-export type IdentityShape = (typeof IDENTITY_SHAPES)[number];
+const IDENTITY_SHAPES = ['circle', 'triangle', 'square', 'diamond'] as const;
 /** A key tint stays under this CIELAB chroma: muted, so it never reads as a status. */
-export const IDENTITY_CHROMA_MAX = 16;
+const IDENTITY_CHROMA_MAX = 16;
 /** A key tint keeps at least this CIELAB ΔE (CIE76) from every status hue that has one. */
-export const IDENTITY_STATUS_MIN = 20;
+const IDENTITY_STATUS_MIN = 20;
 
 const labOf = (hex: string): number[] => lab(linear(hex));
 

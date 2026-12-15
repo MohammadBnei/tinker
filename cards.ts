@@ -4,7 +4,7 @@
 // A card hangs from its anchor: the anchor is the bottom-centre of the card, which is the top of
 // the thing it labels. `x` and `y` are screen pixels; `depth` is the distance to the camera.
 
-export type CardTier = 'full' | 'label' | 'none';
+type CardTier = 'full' | 'label' | 'none';
 
 export interface CardItem {
   id: string;
@@ -29,7 +29,7 @@ export interface PlacedCard {
   priority: number;
 }
 
-export interface Viewport {
+interface Viewport {
   w: number;
   h: number;
 }
@@ -37,11 +37,11 @@ export interface Viewport {
 /** The priority order: selected first, then hovered, then on, then the rest. */
 export const CARD_PRIORITY = { selected: 0, hovered: 1, on: 2, rest: 3 } as const;
 /** The gap two accepted cards must keep, in pixels. */
-export const CARD_GAP = 4;
+const CARD_GAP = 4;
 /** `full` below this depth, in world units. */
-export const TIER_FULL_DEPTH = 45;
+const TIER_FULL_DEPTH = 45;
 /** `label` below this depth; beyond it, `none`. */
-export const TIER_LABEL_DEPTH = 110;
+const TIER_LABEL_DEPTH = 110;
 
 export interface Rect {
   left: number;

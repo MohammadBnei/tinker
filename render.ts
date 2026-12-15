@@ -71,7 +71,7 @@ export interface Thing {
   outcome?: 'win' | 'fail';
 }
 
-export interface Link {
+interface Link {
   id: string;
   a: string;
   b: string;
@@ -91,7 +91,7 @@ export interface Model {
   link(id: string): Link | undefined;
 }
 
-export const THING_CAP = 80;
+const THING_CAP = 80;
 const MODEL_SEED = 0x51ed270b;
 
 const KIND_OF: Record<Form, ThingKind> = {
@@ -221,7 +221,7 @@ function toyTemplate(model: THREE.Object3D): Template {
   return { root, r: (Math.hypot(size.x, size.z) * k) / 2, h: size.y * k };
 }
 
-export interface SpikeRenderer {
+interface SpikeRenderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;

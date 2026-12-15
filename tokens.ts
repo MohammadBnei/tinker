@@ -2,7 +2,7 @@
 
 import { KEY_HUE, KEY_SLOTS, TOKEN_COLOUR } from './theme';
 
-export type Speed = '0.5' | '1' | '4' | 'max';
+type Speed = '0.5' | '1' | '4' | 'max';
 export const SPEEDS: readonly Speed[] = ['0.5', '1', '4', 'max'];
 export const DEFAULT_SPEED: Speed = '1';
 /** Owner decision (a): 1× is one tick per second, so the old fixed 250 ms pace is 4× (live too). */

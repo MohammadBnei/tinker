@@ -18,15 +18,15 @@ import two_key_doorJson from './presets/two-key-door.json';
 export const loadWorld = (json: unknown): WorldShape => json as WorldShape;
 
 export const ONE_ITEM: WorldShape = loadWorld(one_itemJson);
-export const RELAY_CHAIN: WorldShape = loadWorld(relay_chainJson);
-export const TWO_KEY_DOOR: WorldShape = loadWorld(two_key_doorJson);
-export const BLINKER: WorldShape = loadWorld(blinkerJson);
-export const COUNTER: WorldShape = loadWorld(counterJson);
-export const QUEUE: WorldShape = loadWorld(queueJson);
+const RELAY_CHAIN: WorldShape = loadWorld(relay_chainJson);
+const TWO_KEY_DOOR: WorldShape = loadWorld(two_key_doorJson);
+const BLINKER: WorldShape = loadWorld(blinkerJson);
+const COUNTER: WorldShape = loadWorld(counterJson);
+const QUEUE: WorldShape = loadWorld(queueJson);
 export const CLUSTER: WorldShape = loadWorld(clusterJson);
 export const SERVICES: WorldShape = loadWorld(servicesJson);
-export const FLEET_LOOP: WorldShape = loadWorld(fleet_loopJson);
-export const DEPLOY: WorldShape = loadWorld(deployJson);
+const FLEET_LOOP: WorldShape = loadWorld(fleet_loopJson);
+const DEPLOY: WorldShape = loadWorld(deployJson);
 
 /** The presets items.html offers, by name: the toys first (present.ts `play` starts a story from one). */
 export const WORLD_PRESETS: Readonly<Record<string, WorldShape>> = {

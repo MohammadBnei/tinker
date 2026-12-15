@@ -7,7 +7,7 @@ import createGraph, { type Graph } from 'ngraph.graph';
 import type { Model } from './render';
 
 // A small seeded PRNG: every value is a function of the seed, never of Math.random.
-export function mulberry32(seed: number): () => number {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return function next(): number {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -24,8 +24,8 @@ export interface Point {
   z: number;
 }
 
-export const LAYOUT_STEPS = 300;
-export const FIT_RADIUS = 30;
+const LAYOUT_STEPS = 300;
+const FIT_RADIUS = 30;
 const SEED_RADIUS = 1;
 const EXPAND_OFFSET = 3;
 // A weak pull toward the origin. Pure repulsion has no bound: the one node the seed can leave

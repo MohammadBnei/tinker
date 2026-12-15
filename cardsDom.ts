@@ -10,9 +10,9 @@ import type { Model, Thing } from './render';
 import { type Mode, type SimInfo, statusOf } from './style';
 import { STATUS_GLYPH, STATUS_HUE, type Status } from './theme';
 
-export type LabelMode = 'all' | 'selected' | 'off';
+type LabelMode = 'all' | 'selected' | 'off';
 
-export interface CardInput {
+interface CardInput {
   /** The world to read: Build (or its live mirror) in Build, the seeded cloud in Explore. */
   model: Model;
   mode: Mode;
@@ -34,7 +34,7 @@ export interface CardInput {
   soft?: readonly Rect[];
 }
 
-export interface CardsDom {
+interface CardsDom {
   update(input: CardInput): void;
   /** The span the selected card carries its buttons in. */
   tools: HTMLElement;
@@ -42,10 +42,10 @@ export interface CardsDom {
 }
 
 /** The most card nodes ever created: reused, never recreated per frame. */
-export const CARD_POOL = 60;
-export const DESKTOP_CAP = 28;
-export const PHONE_CAP = 12;
-export const PHONE_WIDTH = 600;
+const CARD_POOL = 60;
+const DESKTOP_CAP = 28;
+const PHONE_CAP = 12;
+const PHONE_WIDTH = 600;
 /** The size a thing's card is placed with until its node has measured its own content. */
 const DEFAULT_W = 96;
 const DEFAULT_H = 24;

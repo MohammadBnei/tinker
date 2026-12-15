@@ -9,7 +9,7 @@ import type { Status } from './theme';
 export type Form = 'orb' | 'cube' | 'slab' | 'spike' | 'ring';
 export type Mode = 'explore' | 'build';
 
-export interface Look {
+interface Look {
   form: Form; // role -> shape
   size: number; // magnitude -> size, from weight only
   status: Status | null; // status -> hue (+ the card glyph); null = no status
@@ -57,8 +57,8 @@ export const FORM_OF: Record<ThingKind, Form> = {
   machine: 'ring',
 };
 
-export const MIN_SIZE = 0.6;
-export const MAX_SIZE = 1.6;
+const MIN_SIZE = 0.6;
+const MAX_SIZE = 1.6;
 
 function clamp01(n: number): number {
   if (n < 0) return 0;
@@ -75,7 +75,7 @@ function baseSize(thing: Thing): number {
  * queue (`waitingIds`): pending; and the two outcomes a preset can set: an outcome thing that is on
  * is ok for a win and failed for a fail. Build has no expired.
  */
-export const HEALTH_STATUS: Readonly<Record<Health, Status>> = { ok: 'ok', warn: 'pending', down: 'failed' };
+const HEALTH_STATUS: Readonly<Record<Health, Status>> = { ok: 'ok', warn: 'pending', down: 'failed' };
 
 export function statusOf(thing: Thing, mode: Mode, sim?: SimInfo | null): Status | null {
   if (mode === 'explore') return HEALTH_STATUS[thing.health];

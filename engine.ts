@@ -6,9 +6,9 @@
 //   import wasmUrl from './assets/tinker.wasm' with { type: 'file' };  const engine = await loadEngine(wasmUrl);
 
 // The v5 world's types: the shapes ExportV5 and ExportEvents write and the wire reads (world.ts re-exports them).
-export type Outcome = 'win' | 'fail';
+type Outcome = 'win' | 'fail';
 
-export const FORMS = ['Thing', 'Store', 'When'] as const;
+const FORMS = ['Thing', 'Store', 'When'] as const;
 export type Form = (typeof FORMS)[number];
 
 /**
@@ -16,17 +16,14 @@ export type Form = (typeof FORMS)[number];
  * Store: queue (a FIFO place). When: press (a button: a granted press holds for one tick), any, all (k of n),
  * clock, count, wait (its inputs held for N ticks).
  */
-export const BEHAVIOURS = ['press', 'state', 'queue', 'any', 'all', 'clock', 'count', 'wait'] as const;
+const BEHAVIOURS = ['press', 'state', 'queue', 'any', 'all', 'clock', 'count', 'wait'] as const;
 export type Behaviour = (typeof BEHAVIOURS)[number];
 
-export const LINK_KINDS = ['flow', 'cause', 'wish'] as const;
+const LINK_KINDS = ['flow', 'cause', 'wish'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
-/** world: one claim, key ''. item: one claim per live key. */
-export type Scope = 'world' | 'item';
-
 /** The numbers a behaviour takes: exactly these, as integers, and only on that behaviour. */
-export interface Params {
+interface Params {
   /** Plain Thing (optional) and Store (required): how many items it holds, counting those in transit to it. */
   capacity?: number;
   /** Plain Thing: an item that arrives at t may leave from t + delay. wait: every input held for delay ticks. */
@@ -40,7 +37,7 @@ export interface Params {
   n?: number;
 }
 
-export interface Node {
+interface Node {
   id: string;
   form: Form;
   behaviour?: Behaviour;
@@ -63,7 +60,7 @@ export interface Node {
   start?: 'on';
 }
 
-export interface Link {
+interface Link {
   id: string;
   /** flow: moves items, one tick per link. cause: carries a claim, one tick per link. wish: an actor may press. */
   kind: LinkKind;
@@ -102,7 +99,7 @@ export interface Item {
 }
 
 /** A claim that holds: told node `node` for key `key` ('' = world scope), on since tick `since`. */
-export interface Claim {
+interface Claim {
   node: string;
   key: string;
   since: number;
@@ -141,7 +138,7 @@ export interface Wish {
 }
 
 /** What made a switch: a node's claim for a key at a tick, an actor (key ''), or `ended` (node ''). */
-export interface Ref {
+interface Ref {
   node: string;
   key: string;
   tick: number;
@@ -158,10 +155,6 @@ export type WorldEvent =
   /** `version`: the subject's version at the start of the step. `claims`: what it still held, `node(key)`. */
   | { t: 'revoked'; tick: number; subject: string; version: number; claims: string[] };
 
-/** Every event kind, in the order of WorldEvent (world.test.ts checks the two agree). */
-export const EVENT_KINDS = ['refused', 'spawned', 'arrived', 'ended', 'claim', 'departed', 'revoked'] as const;
-export type EventKind = WorldEvent['t'];
-
 /** The reserved actor that switches states; a node may take this id only as a plain Thing (the owner's mark). */
 export const OWNER = 'owner';
 
@@ -169,7 +162,7 @@ export const OWNER = 'owner';
 export const told = (n: Node): boolean => n.form === 'When' || (n.form === 'Thing' && n.behaviour === 'state');
 
 /** The routing rules a place may name, by name. */
-export const ROUTES = ['first-fit', 'least-loaded'] as const;
+const ROUTES = ['first-fit', 'least-loaded'] as const;
 export type Route = (typeof ROUTES)[number];
 
 /** The closed set of a node's state in the view; a projector's theme gives each its look. */
@@ -177,7 +170,7 @@ export const NODE_STATES = ['idle', 'held', 'waiting', 'yourTurn', 'win', 'fail'
 export type NodeState = (typeof NODE_STATES)[number];
 
 /** One gate input: the node, its cause link, whether it holds now for the key the count reads, and whether it is a NOT. */
-export interface InputView {
+interface InputView {
   id: string;
   link: string;
   label: string;
@@ -204,7 +197,7 @@ export interface NodeView {
 }
 
 /** An item as the view has it: `since` (the tick it arrived or departed) lets the page place it inside a tick. */
-export interface ItemView {
+interface ItemView {
   key: string;
   chip: string;
   slot: number;
@@ -216,7 +209,7 @@ export interface ItemView {
   since: number;
 }
 
-export interface ButtonView {
+interface ButtonView {
   id: string;
   label: string;
   /** What a press sends now (a source press adds the page's key field). */
@@ -264,12 +257,12 @@ export function frame(v: View, frac: number, focus?: string): ViewModel {
   };
 }
 /** A why card: its lines in plain words and the link ids it walked. */
-export interface Card {
+interface Card {
   lines: string[];
   links: string[];
 }
 /** What a why is asked of: an item's subject, or a node with an optional key and tick (absent: now). */
-export type WhyEntry = { subject: string } | { node: string; key?: string; tick?: number };
+type WhyEntry = { subject: string } | { node: string; key?: string; tick?: number };
 
 export interface Engine {
   /** Load a v5 world; the world as the core holds it (canonical). Keeps its tick-0 items for reset, clears the log. */
