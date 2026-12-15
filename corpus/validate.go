@@ -272,10 +272,10 @@ func Validate(c Corpus) []graph.Fault {
 			if cl.Has("groupBy") && (cl.Form != "Store" || !cl.Has("key")) {
 				bad("groupBy")
 			}
-			if cl.Has("duration") && !(cl.Form == "When" && cl.Rule == "wait") {
+			if cl.Has("duration") && !cl.isWait() {
 				bad("duration")
 			}
-			if cl.Has("period") && !(cl.Form == "When" && cl.Rule == "clock") {
+			if cl.Has("period") && (cl.Form != "When" || cl.Rule != "clock") {
 				bad("period")
 			}
 			if cl.Has("reason") && !cl.hasState() {
@@ -289,7 +289,7 @@ func Validate(c Corpus) []graph.Fault {
 				bad("period")
 			}
 		case e.tag == link:
-			if cl.Has("capacity") && !(cl.Link == "flow" && cl.Capacity >= 1) {
+			if cl.Has("capacity") && (cl.Link != "flow" || cl.Capacity < 1) {
 				bad("capacity")
 			}
 			if cl.Has("clears") && cl.Link != "cause" {
