@@ -30,7 +30,7 @@ func TestSite(t *testing.T) {
 		{"/sub/", "", "", 404},
 	} {
 		w := httptest.NewRecorder()
-		handler(root).ServeHTTP(w, httptest.NewRequest("GET", c.path, nil))
+		handler(root).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, c.path, nil))
 		h := w.Header()
 		if w.Code != c.code {
 			t.Errorf("%s: status %d, want %d", c.path, w.Code, c.code)

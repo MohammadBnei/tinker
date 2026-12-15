@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // hashed matches bun's content-hashed names; they cache for a year. The html gets
@@ -63,5 +64,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Fatal(http.ListenAndServe(":8080", handler(root)))
+	srv := &http.Server{Addr: ":8080", Handler: handler(root), ReadHeaderTimeout: 10 * time.Second}
+	log.Fatal(srv.ListenAndServe())
 }
