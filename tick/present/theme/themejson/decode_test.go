@@ -29,7 +29,7 @@ func TestSandboxKeepsTheRules(t *testing.T) {
 }
 
 func TestDecodeRefusesUnknownField(t *testing.T) {
-	if _, err := Decode([]byte(`{"nmae":"x"}`)); err == nil {
+	if _, err := Decode([]byte(`{"nmae":"x"}`)); err == nil { //nolint:misspell // deliberate unknown key
 		t.Fatal("unknown field accepted")
 	}
 }
