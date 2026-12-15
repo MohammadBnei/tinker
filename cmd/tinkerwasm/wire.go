@@ -20,11 +20,11 @@ type reader struct {
 }
 
 func (r *reader) take(n uint64) ([]byte, error) {
-	if n > uint64(len(r.b)-r.p) {
+	if n > uint64(len(r.b)-r.p) { //nolint:gosec // G115: len(r.b)-r.p is never negative
 		return nil, errWire
 	}
-	s := r.b[r.p : r.p+int(n)]
-	r.p += int(n)
+	s := r.b[r.p : r.p+int(n)] //nolint:gosec // G115: n <= len(r.b)-r.p, checked at :23
+	r.p += int(n)              //nolint:gosec // G115: n <= len(r.b)-r.p, checked at :23
 	return s, nil
 }
 
@@ -55,7 +55,7 @@ func (r *reader) value(depth int) (any, error) {
 	}
 	switch tag[0] {
 	case 0:
-		return nil, nil
+		return nil, nil //nolint:nilnil // tag 0 is JSON null: nil is the value, not a miss
 	case 1:
 		return false, nil
 	case 2:
@@ -78,7 +78,8 @@ func (r *reader) value(depth int) (any, error) {
 		return r.str()
 	case 5, 6:
 		n, err := r.u32()
-		if err != nil || n > uint64(len(r.b)-r.p) { // every element takes at least a byte
+		// every element takes at least a byte
+		if err != nil || n > uint64(len(r.b)-r.p) { //nolint:gosec // G115: len(r.b)-r.p is never negative
 			return nil, errWire
 		}
 		if tag[0] == 5 {

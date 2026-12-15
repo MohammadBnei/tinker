@@ -11,7 +11,7 @@ func addr(p []byte) uint32 {
 	if len(p) == 0 {
 		return 0
 	}
-	return uint32(uintptr(unsafe.Pointer(&p[0])))
+	return uint32(uintptr(unsafe.Pointer(&p[0]))) //nolint:gosec // G103,G115: wasm32 pointers fit uint32
 }
 
 //go:wasmexport in
@@ -21,7 +21,7 @@ func inPtr(n uint32) uint32 { return addr(h.inBuf(int(n))) }
 func outPtr() uint32 { return addr(h.out) }
 
 //go:wasmexport outlen
-func outLen() uint32 { return uint32(len(h.out)) }
+func outLen() uint32 { return uint32(len(h.out)) } //nolint:gosec // G115: wasm32 lengths fit uint32
 
 //go:wasmexport load
 func load() int32 { return h.call(h.load) }
