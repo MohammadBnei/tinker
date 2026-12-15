@@ -3,7 +3,7 @@
 // name nothing in the library. Pure: no three.js and no DOM. theme.test.ts runs checkTheme on it.
 
 import { type Behaviour, type Form, type LinkKind, NODE_STATES, type NodeState } from './engine';
-import type { LinkKind as ModelLinkKind } from './render';
+import type { EdgeKind as ModelLinkKind } from './render';
 
 /** What a status names: done well, still going, done badly, run out. */
 const STATUSES = ['ok', 'pending', 'failed', 'expired'] as const;

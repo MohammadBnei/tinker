@@ -28,7 +28,7 @@ import { afterMarkVisible, clampChange, type Shown } from './channels';
 import type { ItemDraw, NodeState } from './engine';
 import type { LayoutAuthority, Point } from './layout';
 import { loopsOf, waitHolds } from './marks';
-import { FORM_OF, type Form, type Mode, type SimInfo, type StyleState, styleOf } from './style';
+import { FORM_OF, type Mode, type Shape, type SimInfo, type StyleState, styleOf } from './style';
 import {
   AFTER_MARK_COLOUR,
   BACKGROUND,
@@ -54,7 +54,7 @@ import { keyColour, waitProgress } from './tokens';
 // from the world; the layout reads it too). A thing's kind is the form it is drawn as, never the world's meaning.
 export type ThingKind = 'star' | 'service' | 'moment' | 'tension' | 'machine';
 export type Health = 'ok' | 'warn' | 'down';
-export type LinkKind = 'related' | 'causes' | 'flows';
+export type EdgeKind = 'related' | 'causes' | 'flows';
 
 export interface Thing {
   id: string;
@@ -75,7 +75,7 @@ interface Link {
   id: string;
   a: string;
   b: string;
-  kind: LinkKind;
+  kind: EdgeKind;
   /** A NOT cause ends in a bar, not an arrowhead (R7). */
   clear?: boolean;
   /** A queued `flows` link's capacity (cardsDom's badges; none on this page). */
@@ -94,7 +94,7 @@ export interface Model {
 const THING_CAP = 80;
 const MODEL_SEED = 0x51ed270b;
 
-const KIND_OF: Record<Form, ThingKind> = {
+const KIND_OF: Record<Shape, ThingKind> = {
   orb: 'star',
   cube: 'service',
   slab: 'moment',
@@ -104,7 +104,7 @@ const KIND_OF: Record<Form, ThingKind> = {
 
 /** The scene of these things (each with the form it is drawn as) and links. */
 export function createModel(
-  things: readonly (Omit<Thing, 'kind' | 'weight' | 'health' | 'due'> & { form: Form })[],
+  things: readonly (Omit<Thing, 'kind' | 'weight' | 'health' | 'due'> & { form: Shape })[],
   links: Link[],
 ): Model {
   const all: Thing[] = things.map(({ form, ...t }) => ({
@@ -124,7 +124,7 @@ export function createModel(
   };
 }
 
-const FORMS: readonly Form[] = ['orb', 'cube', 'slab', 'spike', 'ring'];
+const FORMS: readonly Shape[] = ['orb', 'cube', 'slab', 'spike', 'ring'];
 const ARC_SEGMENTS = 8;
 const GRID_SIZE = 120;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -317,7 +317,7 @@ export interface Box {
   depth: number;
 }
 
-function formGeometry(form: Form): THREE.BufferGeometry {
+function formGeometry(form: Shape): THREE.BufferGeometry {
   switch (form) {
     case 'orb':
       return new THREE.SphereGeometry(1, 20, 14);
@@ -361,7 +361,7 @@ interface ParticleLink {
   aId: string;
   a: Point;
   b: Point;
-  kind: LinkKind;
+  kind: EdgeKind;
   control: Point;
 }
 
@@ -419,10 +419,13 @@ export function createSpikeRenderer(
   grid.visible = false;
   scene.add(grid);
 
-  const meshes: Record<Form, THREE.InstancedMesh> = {} as Record<Form, THREE.InstancedMesh>;
+  const meshes: Record<Shape, THREE.InstancedMesh> = {} as Record<Shape, THREE.InstancedMesh>;
   const meshIds = new Map<THREE.InstancedMesh, string[]>();
-  const opacityAttr: Record<Form, THREE.InstancedBufferAttribute> = {} as Record<Form, THREE.InstancedBufferAttribute>;
-  const formIds: Record<Form, string[]> = { orb: [], cube: [], slab: [], spike: [], ring: [] };
+  const opacityAttr: Record<Shape, THREE.InstancedBufferAttribute> = {} as Record<
+    Shape,
+    THREE.InstancedBufferAttribute
+  >;
+  const formIds: Record<Shape, string[]> = { orb: [], cube: [], slab: [], spike: [], ring: [] };
 
   for (const form of FORMS) {
     const geometry = formGeometry(form);

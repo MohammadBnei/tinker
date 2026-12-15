@@ -37,7 +37,7 @@ import {
 import { LADDER, LADDER_PRESETS } from './ladder';
 import { createLayoutAuthority } from './layout';
 import { createModel, createSpikeRenderer, type Box as MarkBox, TOKEN_SIZE, TOY_CAP } from './render';
-import type { Form } from './style';
+import type { Shape } from './style';
 import {
   GLYPH_ICON,
   NODE_STATE_HUE,
@@ -417,7 +417,7 @@ const model = createModel(
   // drain arc.
   world.nodes.map((n) => ({
     id: n.id,
-    form: SANDBOX_THEME.form[n.form].shape as Form,
+    form: SANDBOX_THEME.form[n.form].shape as Shape,
     rule:
       n.behaviour === 'wait' || n.params?.delay !== undefined ? 'wait' : n.behaviour === 'press' ? 'button' : 'relay',
     label: n.label,

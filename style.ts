@@ -6,11 +6,11 @@ import type { Channel } from './channels';
 import type { Health, Thing, ThingKind } from './render';
 import type { Status } from './theme';
 
-export type Form = 'orb' | 'cube' | 'slab' | 'spike' | 'ring';
+export type Shape = 'orb' | 'cube' | 'slab' | 'spike' | 'ring';
 export type Mode = 'explore' | 'build';
 
 interface Look {
-  form: Form; // role -> shape
+  form: Shape; // role -> shape
   size: number; // magnitude -> size, from weight only
   status: Status | null; // status -> hue (+ the card glyph); null = no status
   lit: boolean; // held -> value
@@ -49,7 +49,7 @@ export interface StyleState {
   sim?: SimInfo | null;
 }
 
-export const FORM_OF: Record<ThingKind, Form> = {
+export const FORM_OF: Record<ThingKind, Shape> = {
   star: 'orb',
   service: 'cube',
   moment: 'slab',
