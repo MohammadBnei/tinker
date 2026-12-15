@@ -2,7 +2,7 @@ package graph
 
 import "sort"
 
-// Walk is a 0-1 breadth-first search from from over g's edges, followed in both directions. follow nil takes every
+// Walk is a 0-1 breadth-first search starting at from over g's edges, followed in both directions. follow nil takes every
 // edge, else only the edges it accepts. Entering a junction node costs 0 hops, any other node 1. It returns the
 // nodes with Hops <= maxHops, sorted by (Hops, ID), the focus first; each node's Via is the smallest-id node it can be
 // reached from on a shortest path; among adjacent junctions at one hop count, Via is the node each was first
@@ -118,7 +118,7 @@ func pickJunctions(c map[string]string, junction func(string) bool) map[string]s
 	return c
 }
 
-// Path returns the ids from the focus to to by following Via, focus first, or nil when to is not in reaches.
+// Path returns the ids from the focus to the target to by following Via, focus first, or nil when to is not in reaches.
 func Path(reaches []Reach, to string) []string {
 	via := make(map[string]string, len(reaches))
 	for _, r := range reaches {
