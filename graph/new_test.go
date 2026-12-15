@@ -27,8 +27,16 @@ func faults(t *testing.T, err error) []*Fault {
 		t.Fatal("want fault, got nil")
 	}
 	var out []*Fault
-	for _, e := range err.(interface{ Unwrap() []error }).Unwrap() {
-		out = append(out, e.(*Fault))
+	j, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		t.Fatalf("not joined: %v", err)
+	}
+	for _, e := range j.Unwrap() {
+		var f *Fault
+		if !errors.As(e, &f) {
+			t.Fatalf("not a *Fault: %v", e)
+		}
+		out = append(out, f)
 	}
 	return out
 }
@@ -204,7 +212,10 @@ func TestMarshalJSON(t *testing.T) {
 	}
 	// here no a/b list is empty, so stdlib output happens to match; MarshalJSON writes empty lists as [] where stdlib
 	// would write null, so stdlib output is not the canonical form in general
-	std, _ := json.Marshal(back)
+	std, err := json.Marshal(back)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(std, b1) {
 		t.Errorf("differs from encoding/json:\n%s\n%s", b1, std)
 	}

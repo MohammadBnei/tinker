@@ -14,7 +14,7 @@ func walkGraph(nodes string, edges ...string) *Graph {
 		byID:   map[string]int{},
 		inc:    map[string][]int{},
 	}
-	for _, f := range strings.Fields(nodes) {
+	for f := range strings.FieldsSeq(nodes) {
 		p := strings.SplitN(f, ":", 2)
 		g.nodes = append(g.nodes, Node{ID: p[0], Kind: p[1]})
 	}

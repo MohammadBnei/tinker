@@ -83,7 +83,7 @@ func TestCheckOrderStable(t *testing.T) {
 		Evidence: []string{"e", "e", ""},
 	}
 	first := s.Check().Error()
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		if got := s.Check().Error(); got != first {
 			t.Fatalf("order changed:\n%s\nvs\n%s", first, got)
 		}
@@ -94,7 +94,10 @@ func TestCheckOrderStable(t *testing.T) {
 	}
 	var prev *Fault
 	for _, e := range joined.Unwrap() {
-		f := e.(*Fault)
+		var f *Fault
+		if !errors.As(e, &f) {
+			t.Fatalf("not a *Fault: %v", e)
+		}
 		if prev != nil && (f.At < prev.At || (f.At == prev.At && f.Say < prev.Say)) {
 			t.Fatalf("not sorted by At then Say: %v after %v", f, prev)
 		}
