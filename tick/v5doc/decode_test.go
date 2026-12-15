@@ -63,9 +63,29 @@ func TestGoTypedDocumentRefused(t *testing.T) {
 	}{
 		{"an int for a number", "tick", func(w obj) { w["tick"] = 0 }},
 		{"an int for v", "v", func(w obj) { w["v"] = 5 }},
-		{"an int for a coordinate", "nodes[1].x", func(w obj) { w["nodes"].([]any)[1].(obj)["x"] = -9 }},
+		{"an int for a coordinate", "nodes[1].x", func(w obj) {
+			ns, ok := w["nodes"].([]any)
+			if !ok {
+				t.Fatalf("nodes is not a []any")
+			}
+			n, ok := ns[1].(obj)
+			if !ok {
+				t.Fatalf("nodes[1] is not an obj")
+			}
+			n["x"] = -9
+		}},
 		{"a []string for fell", "fell", func(w obj) { w["fell"] = []string{} }},
-		{"a []string for when", "links[1].when", func(w obj) { w["links"].([]any)[1].(obj)["when"] = []string{"x"} }},
+		{"a []string for when", "links[1].when", func(w obj) {
+			ls, ok := w["links"].([]any)
+			if !ok {
+				t.Fatalf("links is not a []any")
+			}
+			l, ok := ls[1].(obj)
+			if !ok {
+				t.Fatalf("links[1] is not an obj")
+			}
+			l["when"] = []string{"x"}
+		}},
 		{"a []obj for nodes", "nodes", func(w obj) { w["nodes"] = []obj{} }},
 	}
 	for _, c := range cases {
