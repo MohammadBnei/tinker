@@ -7,6 +7,7 @@
 package present
 
 import (
+	"maps"
 	"strings"
 
 	"git.bnei.dev/MohammadBnei/tinker/graph"
@@ -163,10 +164,7 @@ func (f *facts) settled(key string, back []tick.Term) map[string]bool {
 				next[n.ID] = true
 			}
 		}
-		same := len(next) == len(on)
-		for id := range next {
-			same = same && on[id]
-		}
+		same := maps.Equal(next, on)
 		on = next
 		if same {
 			break

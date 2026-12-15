@@ -10,6 +10,14 @@ import (
 // Card is the why-chain in plain words (R14) and the links it walked, for "why" to light on the map.
 type Card struct{ Lines, Links []string }
 
+// heldWord is how a short blocker is held: a Not term was off, anything else was held.
+func heldWord(not bool) string {
+	if not {
+		return " off"
+	}
+	return " held"
+}
+
 // AppendCard writes c as canonical JSON: {"lines":[...],"links":[...]}.
 func AppendCard(b []byte, c Card) []byte {
 	list := func(b []byte, xs []string) []byte {
@@ -244,11 +252,7 @@ func WhyCard(g *graph.Graph, m tick.Marking, log []tick.Event, what Entry, words
 			for _, mi := range st.Missing {
 				switch {
 				case mi.Short:
-					off := " held"
-					if mi.Not {
-						off = " off"
-					}
-					parts = append(parts, name(mi.Ref.Node)+off+" only "+itoa(mi.Held)+" of "+itoa(mi.Delay)+" ticks")
+					parts = append(parts, name(mi.Ref.Node)+heldWord(mi.Not)+" only "+itoa(mi.Held)+" of "+itoa(mi.Delay)+" ticks")
 				case mi.Not:
 					parts = append(parts, name(mi.Ref.Node)+whose(mi.Ref.Key)+" is on")
 				default:

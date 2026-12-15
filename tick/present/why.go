@@ -11,6 +11,14 @@ import (
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
+// notPrefix is the "not " a Not input's term carries.
+func notPrefix(not bool) string {
+	if not {
+		return "not "
+	}
+	return ""
+}
+
 // Departed is an item's last departure: the flow, the tick, and the guard terms it read ("x", "!y").
 type Departed struct {
 	Link      string
@@ -336,11 +344,7 @@ func (f *facts) claimStep(r tick.Ref, n *tick.NodeInfo) WhyStep {
 			missing = append(missing, Missing{Ref: ref, Not: l.Not})
 		case !anyUnlit && brief[i] < delay && brief[i] == shortest:
 			h := min(shown[i], delay)
-			p := ""
-			if l.Not {
-				p = "not "
-			}
-			short = append(short, p+text+" held "+itoa(h)+" of "+itoa(delay))
+			short = append(short, notPrefix(l.Not)+text+" held "+itoa(h)+" of "+itoa(delay))
 			missing = append(missing, Missing{Ref: ref, Not: l.Not, Short: true, Held: h, Delay: delay})
 		default:
 			continue
