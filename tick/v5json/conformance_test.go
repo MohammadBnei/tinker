@@ -11,18 +11,23 @@ import (
 	"git.bnei.dev/MohammadBnei/tinker/tick"
 )
 
+type seqTick struct {
+	Seq  int `json:"seq"`
+	Tick int `json:"tick"`
+}
+
 type story struct {
-	Preset  string
-	Ticks   int
+	Preset  string `json:"preset"`
+	Ticks   int    `json:"ticks"`
 	Presses []struct {
-		At     int
-		Target string
-		Actor  string
-		Key    *string
-		Set    *bool
-	}
-	Events []string
-	Final  *struct{ Seq, Tick int } // the marking's seq and tick after the last step, when the story names them
+		At     int     `json:"at"`
+		Target string  `json:"target"`
+		Actor  string  `json:"actor"`
+		Key    *string `json:"key"`
+		Set    *bool   `json:"set"`
+	} `json:"presses"`
+	Events []string `json:"events"`
+	Final  *seqTick `json:"final"` // the marking's seq and tick after the last step, when the story names them
 }
 
 // play runs a story on its preset and returns a line per tick, then the final world, and the event lines.
@@ -80,7 +85,7 @@ func TestStories(t *testing.T) {
 			if strings.Join(events, "\n") != strings.Join(s.Events, "\n") {
 				t.Errorf("event lines differ:\n got %q\nwant %q", events, s.Events)
 			}
-			var fm struct{ Seq, Tick int }
+			var fm seqTick
 			if err := json.Unmarshal(tick.ExportMarking(m), &fm); err != nil {
 				t.Fatal(err)
 			}

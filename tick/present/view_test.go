@@ -15,26 +15,26 @@ import (
 )
 
 type viewStory struct {
-	Preset  string
-	Ticks   int
+	Preset  string `json:"preset"`
+	Ticks   int    `json:"ticks"`
 	Presses []struct {
-		At     int
-		Target string
-		Actor  string
-		Key    *string
-		Set    *bool
-	}
-	Why  map[string]map[string][]string // tick -> subject -> the story's why lines
-	View map[string]viewWant            // tick -> what the view must carry (only what the story names)
+		At     int     `json:"at"`
+		Target string  `json:"target"`
+		Actor  string  `json:"actor"`
+		Key    *string `json:"key"`
+		Set    *bool   `json:"set"`
+	} `json:"presses"`
+	Why  map[string]map[string][]string `json:"why"`  // tick -> subject -> the story's why lines
+	View map[string]viewWant            `json:"view"` // tick -> what the view must carry (only what the story names)
 }
 
 // viewWant pins a few fields of one tick's view, never the whole view (plan/16: no world snapshots): the wait and
 // delay fills [k, n], the gate exit order per link id, the status line and a node's detail text.
 type viewWant struct {
-	Fill   map[string][2]int
-	Order  map[string]int
-	Status string
-	Detail map[string]string
+	Fill   map[string][2]int `json:"fill"`
+	Order  map[string]int    `json:"order"`
+	Status string            `json:"status"`
+	Detail map[string]string `json:"detail"`
 }
 
 // viewLine is one line per tick: chain and why for every item, ended ones too, and the view, keys sorted.

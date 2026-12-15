@@ -90,15 +90,16 @@ func TestStoryWhy(t *testing.T) {
 	n := 0
 	for _, f := range files {
 		var s struct {
-			Preset  string
-			Ticks   int
+			Preset  string `json:"preset"`
+			Ticks   int    `json:"ticks"`
 			Presses []struct {
-				At            int
-				Target, Actor string
-				Key           *string
-				Set           *bool
-			}
-			Why map[string]map[string][]string
+				At     int     `json:"at"`
+				Target string  `json:"target"`
+				Actor  string  `json:"actor"`
+				Key    *string `json:"key"`
+				Set    *bool   `json:"set"`
+			} `json:"presses"`
+			Why map[string]map[string][]string `json:"why"`
 		}
 		b, err := os.ReadFile(f)
 		if err == nil {
@@ -298,10 +299,11 @@ func TestClusterWhy(t *testing.T) {
 	// cluster story 01, tick 43: the card agrees with the line once the NOT term has stopped.
 	var s struct {
 		Presses []struct {
-			At            int
-			Target, Actor string
-			Set           *bool
-		}
+			At     int    `json:"at"`
+			Target string `json:"target"`
+			Actor  string `json:"actor"`
+			Set    *bool  `json:"set"`
+		} `json:"presses"`
 	}
 	b, _ := os.ReadFile("../../scenarios/cluster/01-node-1-down.json")
 	if err := json.Unmarshal(b, &s); err != nil {
@@ -435,13 +437,14 @@ func TestClaimChainRing(t *testing.T) {
 func story(t *testing.T, path string, ticks int) *run {
 	t.Helper()
 	var s struct {
-		Preset  string
+		Preset  string `json:"preset"`
 		Presses []struct {
-			At            int
-			Target, Actor string
-			Key           *string
-			Set           *bool
-		}
+			At     int     `json:"at"`
+			Target string  `json:"target"`
+			Actor  string  `json:"actor"`
+			Key    *string `json:"key"`
+			Set    *bool   `json:"set"`
+		} `json:"presses"`
 	}
 	b, err := os.ReadFile("../../scenarios/" + path + ".json")
 	if err == nil {
