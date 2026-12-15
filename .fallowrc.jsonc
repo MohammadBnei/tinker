@@ -1,0 +1,6 @@
+{
+  // items.html is the app (package.json dev/build); fallow follows its <script> tags.
+  "entry": ["items.html"],
+  // run by hand: toy model rebuild (assets/models/CREDITS.md), theme fixture recorder (theme.test.ts).
+  "supportEntry": ["assets/models/tools/toys.mjs", "tick/present/theme/testdata/record.ts"]
+}
