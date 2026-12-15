@@ -2,6 +2,8 @@ package graph
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -185,18 +187,10 @@ func New(s Schema, nodes []Node, edges []Edge) (*Graph, error) {
 }
 
 func domainOK(k EdgeKind, a, b string) bool {
-	in := func(l []string, v string) bool {
-		for _, x := range l {
-			if x == v {
-				return true
-			}
-		}
-		return false
-	}
-	if in(k.A, a) && in(k.B, b) {
+	if slices.Contains(k.A, a) && slices.Contains(k.B, b) {
 		return true
 	}
-	return k.Symmetric && in(k.A, b) && in(k.B, a)
+	return k.Symmetric && slices.Contains(k.A, b) && slices.Contains(k.B, a)
 }
 
 func checkTrust(v string, k EdgeKind, at string, fault func(code, at, say string)) {
@@ -204,10 +198,8 @@ func checkTrust(v string, k EdgeKind, at string, fault func(code, at, say string
 	case len(k.Trust) == 0 && v != "":
 		fault(CodeTrust, at, k.Name+" carries no trust, got "+strconv.Quote(v))
 	case len(k.Trust) > 0:
-		for _, t := range k.Trust {
-			if t == v {
-				return
-			}
+		if slices.Contains(k.Trust, v) {
+			return
 		}
 		fault(CodeTrust, at, "trust "+strconv.Quote(v)+" is not allowed on "+k.Name)
 	}
@@ -218,14 +210,7 @@ func checkAttrs(m map[string]string, allowed []string, at, of string, fault func
 		return
 	}
 	for _, name := range sortedKeys(m) {
-		found := false
-		for _, a := range allowed {
-			if a == name {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if !slices.Contains(allowed, name) {
 			fault(CodeAttr, at, "attr "+strconv.Quote(name)+" is not listed by "+of)
 		}
 	}
@@ -284,9 +269,7 @@ func cloneMap(m map[string]string) map[string]string {
 		return nil
 	}
 	c := make(map[string]string, len(m))
-	for k, v := range m {
-		c[k] = v
-	}
+	maps.Copy(c, m)
 	return c
 }
 

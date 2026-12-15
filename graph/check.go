@@ -92,21 +92,13 @@ func (s Schema) Check() error {
 
 // sameSet reports whether a and b hold the same names, ignoring order and repeats.
 func sameSet(a, b []string) bool {
-	in := func(xs []string, v string) bool {
-		for _, x := range xs {
-			if x == v {
-				return true
-			}
-		}
-		return false
-	}
 	for _, v := range a {
-		if !in(b, v) {
+		if !slices.Contains(b, v) {
 			return false
 		}
 	}
 	for _, v := range b {
-		if !in(a, v) {
+		if !slices.Contains(a, v) {
 			return false
 		}
 	}
