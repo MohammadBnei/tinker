@@ -52,11 +52,11 @@ func TestImportFence(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not on PATH")
 	}
-	all, err := exec.Command("go", "list", "./...").Output()
+	all, err := exec.CommandContext(t.Context(), "go", "list", "./...").Output()
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
-	mod, err := exec.Command("go", "list", "-m").Output()
+	mod, err := exec.CommandContext(t.Context(), "go", "list", "-m").Output()
 	if err != nil {
 		t.Fatalf("go list -m: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestImportFence(t *testing.T) {
 			args = append(args, p)
 		}
 	}
-	out, err := exec.Command("go", args...).Output()
+	out, err := exec.CommandContext(t.Context(), "go", args...).Output()
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
