@@ -26,7 +26,7 @@ func preset(t *testing.T, name string) (*graph.Graph, tick.Marking, []byte) {
 
 func nd(id, kind, label, x string, extra ...string) graph.Node {
 	a := map[string]string{tick.AttrLabel: label, tick.AttrX: x, tick.AttrZ: "0"}
-	for i := 0; i < len(extra); i += 2 {
+	for i := 0; i+1 < len(extra); i += 2 {
 		a[extra[i]] = extra[i+1]
 	}
 	return graph.Node{ID: id, Kind: kind, Attrs: a}

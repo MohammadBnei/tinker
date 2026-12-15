@@ -95,7 +95,7 @@ func SlotOf(key string) int {
 	for _, u := range utf16.Encode([]rune(subject)) {
 		h = h*31 + uint32(u)
 	}
-	return int(h % uint32(len(KeySlots)))
+	return int(h % uint32(len(KeySlots))) //nolint:gosec // G115: len(KeySlots) is 4
 }
 
 // Present is the view model of the marking after the events in log (this run's since its first world).
