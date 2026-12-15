@@ -267,7 +267,7 @@ func Check(g *graph.Graph) error {
 			f(CodeStart, n.ID, "start is on, on a state that is not an item's")
 		}
 		fed := n.Kind == KindSource && causes[n.ID] > 0
-		if s, ok := a[AttrSubject]; ok && !(SubjectOK(s) && fed) {
+		if s, ok := a[AttrSubject]; ok && (!SubjectOK(s) || !fed) {
 			f(CodeSubject, n.ID, "subject is text without @ or spaces, on a source with cause inputs")
 		}
 		if _, ok := a[AttrSubject]; fed && !ok {
@@ -276,7 +276,7 @@ func Check(g *graph.Graph) error {
 		if fed && wished[n.ID] {
 			f(CodeFeed, n.ID, "a source is wish-fed or cause-fed, not both")
 		}
-		if s, ok := a[AttrPrompt]; ok && !(s != "" && authority[n.ID]) {
+		if s, ok := a[AttrPrompt]; ok && (s == "" || !authority[n.ID]) {
 			f(CodePrompt, n.ID, "prompt is text, on a node a wish link names as its authority")
 		}
 	}
@@ -307,8 +307,8 @@ func Check(g *graph.Graph) error {
 			}
 		case EdgeCause:
 			if s, ok := a[AttrNot]; ok {
-				if !(s == "true" && (to.Kind == KindAny || to.Kind == KindAll ||
-					to.Kind == KindWait && !holds(from.Kind) && scope[from.ID] != ScopeItem)) {
+				if s != "true" || to.Kind != KindAny && to.Kind != KindAll &&
+					(to.Kind != KindWait || holds(from.Kind) || scope[from.ID] == ScopeItem) {
 					f(CodeNot, at, "not is true, into an any or all, or into a wait from a world fact")
 				}
 			}

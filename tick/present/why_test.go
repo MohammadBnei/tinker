@@ -525,7 +525,7 @@ func TestLabelFallsBackToId(t *testing.T) {
 	for _, n := range r.g.Nodes() {
 		attrs := map[string]string{}
 		for k, v := range n.Attrs {
-			if !(n.ID == "a" && k == tick.AttrLabel) {
+			if n.ID != "a" || k != tick.AttrLabel {
 				attrs[k] = v
 			}
 		}
