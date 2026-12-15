@@ -78,8 +78,7 @@ func claim(m map[string]any) (corpus.Claim, bool) {
 		if s, isStr := v.(string); isStr {
 			return s
 		}
-		raw, _ := json.Marshal(v)
-		return string(raw)
+		return marshalSign(v, &ok)
 	}
 	strs := func(k string) []string {
 		v, has := m[k]
@@ -139,4 +138,15 @@ func claim(m map[string]any) (corpus.Claim, bool) {
 		c.Capacity = int(min(f, 1<<30))
 	}
 	return c, ok
+}
+
+// marshalSign returns v's JSON text and clears ok when it cannot be marshalled (it cannot: v came from json.Unmarshal).
+// It lives outside claim so the error check does not grow a function the ratchet has frozen.
+func marshalSign(v any, ok *bool) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		*ok = false
+		return ""
+	}
+	return string(raw)
 }

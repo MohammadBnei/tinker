@@ -30,9 +30,9 @@ func TestCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows []struct {
-		Name  string
-		Input json.RawMessage
-		Codes []string
+		Name  string          `json:"name"`
+		Input json.RawMessage `json:"input"`
+		Codes []string        `json:"codes"`
 	}
 	if err := json.Unmarshal(b, &rows); err != nil {
 		t.Fatal(err)
