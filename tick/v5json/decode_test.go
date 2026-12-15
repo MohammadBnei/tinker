@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +16,14 @@ import (
 )
 
 type rec = map[string]any
+
+func as[T any](v any) T {
+	x, ok := v.(T)
+	if !ok {
+		panic(fmt.Sprintf("%v is not %T", v, x))
+	}
+	return x
+}
 
 func presetFiles(t *testing.T) []string {
 	fs, err := filepath.Glob("../../presets/*.json")
@@ -67,18 +76,18 @@ func codes(err error) map[string]bool {
 	return out
 }
 
-func list(v any) []any { return v.([]any) }
+func list(v any) []any { return as[[]any](v) }
 
 func find(w rec, field, id string) rec {
 	for _, x := range list(w[field]) {
-		if x.(rec)["id"] == id {
-			return x.(rec)
+		if as[rec](x)["id"] == id {
+			return as[rec](x)
 		}
 	}
 	panic(id)
 }
 
-func params(r rec) rec { return r["params"].(rec) }
+func params(r rec) rec { return as[rec](r["params"]) }
 
 // load decodes a preset, edits it as the TS test does and loads it.
 func loadEdited(t *testing.T, preset string, edit func(w rec)) error {
@@ -91,7 +100,10 @@ func loadEdited(t *testing.T, preset string, edit func(w rec)) error {
 		t.Fatal(err)
 	}
 	edit(w)
-	b, _ = json.Marshal(w)
+	b, err = json.Marshal(w)
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, _, err = Load(b)
 	return err
 }
@@ -138,15 +150,15 @@ func TestRefusalTable(t *testing.T) {
 		}},
 		{"authority on a source", "fleet-loop", tick.CodeAuthority, func(w rec) { find(w, "links", "session!issue")["authority"] = "pr" }},
 		{"a prompt nobody gates on", "fleet-loop", tick.CodePrompt, func(w rec) { find(w, "nodes", "core")["prompt"] = "go" }},
-		{"an item without its source", "cluster", tick.CodeItem, func(w rec) { delete(list(w["items"])[0].(rec), "from") }},
-		{"an item in transit with no arrive", "cluster", tick.CodeItem, func(w rec) { list(w["items"])[0].(rec)["at"] = "pending>node:node-1" }},
+		{"an item without its source", "cluster", tick.CodeItem, func(w rec) { delete(as[rec](list(w["items"])[0]), "from") }},
+		{"an item in transit with no arrive", "cluster", tick.CodeItem, func(w rec) { as[rec](list(w["items"])[0])["at"] = "pending>node:node-1" }},
 		{"a timer past the delay", "services", tick.CodeItem, func(w rec) {
 			push(w, "items", rec{"subject": "watchdog", "version": 1, "at": "sent", "since": 0, "from": "src-watchdog", "waitUntil": 2})
 		}},
-		{"a world claim with a key", "cluster", tick.CodeClaim, func(w rec) { list(w["claims"])[0].(rec)["key"] = "game@1" }},
+		{"a world claim with a key", "cluster", tick.CodeClaim, func(w rec) { as[rec](list(w["claims"])[0])["key"] = "game@1" }},
 		{"a claim on a place", "cluster", tick.CodeClaim, func(w rec) { push(w, "claims", rec{"node": "pending", "key": "game@1", "since": 0}) }},
 		{"fell naming a place", "cluster", tick.CodeFell, func(w rec) { w["fell"] = append(list(w["fell"]), "pending|game@1") }},
-		{"a zero in mem", "cluster", tick.CodeMem, func(w rec) { w["mem"].(rec)["third|101"] = 0 }},
+		{"a zero in mem", "cluster", tick.CodeMem, func(w rec) { as[rec](w["mem"])["third|101"] = 0 }},
 		// v5json's own
 		{"a link id that is not derived", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["id"] = "free" }},
 		{"bump false", "cluster", CodeDecode, func(w rec) { find(w, "links", "node:node-1>pending")["bump"] = false }},
@@ -162,15 +174,15 @@ func TestRefusalTable(t *testing.T) {
 		{"null when", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["when"] = nil }},
 		{"null from", "cluster", CodeDecode, func(w rec) { find(w, "links", "node:node-1>pending")["from"] = nil }},
 		{"null authority", "fleet-loop", CodeDecode, func(w rec) { find(w, "links", "session!issue")["authority"] = nil }},
-		{"null ending", "cluster", CodeDecode, func(w rec) { list(w["items"])[0].(rec)["ending"] = nil }},
-		{"null arrive", "cluster", CodeDecode, func(w rec) { list(w["items"])[0].(rec)["arrive"] = nil }},
+		{"null ending", "cluster", CodeDecode, func(w rec) { as[rec](list(w["items"])[0])["ending"] = nil }},
+		{"null arrive", "cluster", CodeDecode, func(w rec) { as[rec](list(w["items"])[0])["arrive"] = nil }},
 		{"a wrong-case node field", "cluster", CodeDecode, func(w rec) {
 			n := find(w, "nodes", "pending")
 			n["Label"] = n["label"]
 			delete(n, "label")
 		}},
 		{"a wrong-case link field", "cluster", CodeDecode, func(w rec) { find(w, "links", "pending>node:node-1")["ID"] = "x" }},
-		{"a string for a number", "cluster", CodeDecode, func(w rec) { list(w["items"])[0].(rec)["arrive"] = "2" }},
+		{"a string for a number", "cluster", CodeDecode, func(w rec) { as[rec](list(w["items"])[0])["arrive"] = "2" }},
 		{"a string for a param", "cluster", CodeDecode, func(w rec) { params(find(w, "nodes", "evict-n1"))["delay"] = "1" }},
 		{"a number for a string", "cluster", CodeDecode, func(w rec) { find(w, "nodes", "pending")["label"] = 1 }},
 		{"an object for an array", "cluster", CodeDecode, func(w rec) { w["items"] = rec{} }},
@@ -199,7 +211,7 @@ func TestDecodeFaultPlaces(t *testing.T) {
 		{"a string for v", "v", func(w rec) { w["v"] = "5" }},
 		{"a string for fell", "fell", func(w rec) { w["fell"] = "x" }},
 		{"a string for tick", "tick", func(w rec) { w["tick"] = "0" }},
-		{"a bad link id", "links[0].id", func(w rec) { list(w["links"])[0].(rec)["id"] = "free" }},
+		{"a bad link id", "links[0].id", func(w rec) { as[rec](list(w["links"])[0])["id"] = "free" }},
 	}
 	for _, c := range cases {
 		var at []string
@@ -251,7 +263,10 @@ func TestNormalizes(t *testing.T) {
 	_ = json.Unmarshal(b, &w)
 	find(w, "nodes", "up-n1")["params"] = rec{}
 	find(w, "links", "node:node-1>pending")["when"] = []any{}
-	b, _ = json.Marshal(w)
+	b, err := json.Marshal(w)
+	if err != nil {
+		t.Fatal(err)
+	}
 	g, m, err := Load(b)
 	if err != nil {
 		t.Fatal(err)
