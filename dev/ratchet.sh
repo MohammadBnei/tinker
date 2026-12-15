@@ -9,5 +9,5 @@ tmp=$(mktemp -d)
 trap 'git worktree remove --force "$tmp/base" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 git worktree add --detach -q "$tmp/base" "$base"
 here=$(pwd)
-(cd dev/ratchet && GOWORK=off go vet ./... && GOWORK=off go test -count=1 ./... >/dev/null && GOWORK=off go build -o "$tmp/ratchet" .)
+(cd dev/ratchet && GOWORK=off go vet ./... && GOWORK=off go test -count=1 ./... && GOWORK=off go build -o "$tmp/ratchet" .)
 "$tmp/ratchet" "$tmp/base" "$here"
