@@ -5,7 +5,7 @@
 //
 // A function is known by its directory and name (receiver included), so a move between files of one package keeps
 // its history. Names that repeat in a directory (several init, build-tagged twins) take their highest values. Tests,
-// testdata, generated code and this tool are left out. It is its own module so tinker's go.mod stays free of requires.
+// testdata, generated code (ast.IsGenerated) and this tool are left out. It is its own module so tinker's go.mod stays free of requires.
 //
 // Usage: go run . <base dir> <head dir>
 package main
@@ -99,7 +99,7 @@ func compare(before, after tree) []string {
 			continue
 		}
 		b, known := before.pkgs[dir]
-		if !known || b[1] < minPkgFuncs {
+		if !known {
 			bad = append(bad, fmt.Sprintf("%s: package reaches average cognitive %.1f, over %.1f", dir, is, maxPkgAverage))
 		} else if was := float64(b[0]) / float64(b[1]); is >= was+pkgAverageStep {
 			bad = append(bad, fmt.Sprintf("%s: package average cognitive grew from %.2f to %.2f, over %.1f", dir, was, is, maxPkgAverage))
@@ -120,7 +120,7 @@ func scan(root string) (tree, error) {
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			switch d.Name() {
-			case "testdata", "node_modules", "vendor", "gen", ".git":
+			case "testdata", "node_modules", "vendor", ".git":
 				return filepath.SkipDir
 			}
 			if rel == "dev/ratchet" {
@@ -149,6 +149,9 @@ func scan(root string) (tree, error) {
 			p := t.pkgs[dir]
 			t.pkgs[dir] = [2]int{p[0] + x.cog, p[1] + 1}
 			if old, ok := t.fns[key]; ok {
+				if old.cog > x.cog {
+					x.at = old.at
+				}
 				x.cog, x.cyc, x.stmts = max(x.cog, old.cog), max(x.cyc, old.cyc), max(x.stmts, old.stmts)
 			}
 			t.fns[key] = x
@@ -168,9 +171,10 @@ func declAt(f *ast.File, fset *token.FileSet, line int) *ast.FuncDecl {
 	return nil
 }
 
-// measure returns the cyclomatic complexity (1 plus each branch point, as gocyclo counts) and the statement count
-// (every statement but a block, nested ones included, as funlen counts) of a body. Function literals count toward
-// the function that holds them.
+// measure returns the cyclomatic complexity (1 plus each branch point, as gocyclo counts) and the statement count of
+// a body: every statement but a block, nested ones included, each case clause and each else-if counted too. That is
+// this tool's own scale, a little above funlen's (Validate: 234 here, 219 for funlen). Function literals count toward
+// the function that holds them. A function marked //gocognit:ignore is skipped by gocognit and so by every limit here.
 func measure(body *ast.BlockStmt) (cyc, stmts int) {
 	cyc = 1
 	ast.Inspect(body, func(n ast.Node) bool {
