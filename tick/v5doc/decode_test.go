@@ -12,8 +12,8 @@ type obj = map[string]any
 // world builds presets/one-item.json by hand, the way a bridge that is not encoding/json would: float64 numbers,
 // []any lists.
 func world() obj {
-	node := func(id, form, behaviour string, x float64) obj {
-		n := obj{"id": id, "form": form, "label": id, "x": x, "z": 0.0}
+	node := func(id, behaviour string, x float64) obj {
+		n := obj{"id": id, "form": "Thing", "label": id, "x": x, "z": 0.0}
 		if behaviour != "" {
 			n["behaviour"] = behaviour
 		}
@@ -22,10 +22,10 @@ func world() obj {
 	link := func(a, b, kind string) obj {
 		return obj{"id": a + map[string]string{"wish": "!", "flow": ">"}[kind] + b, "kind": kind, "a": a, "b": b}
 	}
-	done := node("done", "Thing", "", 9)
+	done := node("done", "", 9)
 	done["outcome"] = "win"
 	return obj{"v": 5.0, "tick": 0.0, "seq": 0.0, "tickSeconds": 1.0, "fell": []any{}, "mem": obj{}, "claims": []any{}, "items": []any{},
-		"nodes": []any{node("you", "Thing", "", -9), node("src", "Thing", "press", -9), node("a", "Thing", "", -3), done},
+		"nodes": []any{node("you", "", -9), node("src", "press", -9), node("a", "", -3), done},
 		"links": []any{link("you", "src", "wish"), link("src", "a", "flow"), link("a", "done", "flow")}}
 }
 

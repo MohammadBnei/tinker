@@ -162,10 +162,10 @@ func (d *dec) obj(o map[string]any, k, at string) (map[string]any, bool) {
 	return m, true
 }
 
-func (d *dec) strs(o map[string]any, k, at string) ([]string, bool) {
+func (d *dec) strs(o map[string]any, k, at string) []string {
 	a, ok := d.arr(o, k, at)
 	if !ok {
-		return nil, false
+		return nil
 	}
 	out := make([]string, 0, len(a))
 	for i, e := range a {
@@ -175,7 +175,7 @@ func (d *dec) strs(o map[string]any, k, at string) ([]string, bool) {
 			d.bad(join(at, k)+"["+strconv.Itoa(i)+"]", "must be a string")
 		}
 	}
-	return out, true
+	return out
 }
 
 // elems returns the objects of a list, refusing the rest.
@@ -249,7 +249,7 @@ func Decode(doc any) ([]graph.Node, []graph.Edge, tick.Marking, error) {
 		d.bad("v", "v must be 5")
 	}
 	nodes, links, items, claims := d.elems(w, "nodes"), d.elems(w, "links"), d.elems(w, "items"), d.elems(w, "claims")
-	fell, _ := d.strs(w, "fell", "")
+	fell := d.strs(w, "fell", "")
 	mem, _ := d.obj(w, "mem", "")
 	for _, k := range []string{"nodes", "links", "items", "claims", "fell", "mem"} { // a wrong type is faulted above
 		if _, ok := get(w, k); !ok {
@@ -325,7 +325,7 @@ func Decode(doc any) ([]graph.Node, []graph.Edge, tick.Marking, error) {
 		} else if _, ok := get(l, "id"); !ok {
 			d.bad(join(at, "id"), "a link id is derived: "+tick.LinkID(e))
 		}
-		if when, _ := d.strs(l, "when", at); len(when) > 0 {
+		if when := d.strs(l, "when", at); len(when) > 0 {
 			if slices.ContainsFunc(when, func(s string) bool { return strings.Contains(s, ",") }) {
 				d.bad(at, "a when term holds no comma")
 			}
