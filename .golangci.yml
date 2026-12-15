@@ -7,7 +7,7 @@ linters:
   default: none
   # Bugs and agent slop, chosen by a full run on tinker and vos (2026-12-15). Left out as taste or noise: varnamelen,
   # mnd, goconst, wrapcheck, err113, ireturn, inamedparam, revive, gochecknoglobals (ukubicheck's pkgstate owns
-  # package state in the apps).
+  # package state in the apps), errname.
   enable:
     - errcheck
     - ineffassign
@@ -53,7 +53,6 @@ linters:
     - exptostd
     - spancheck
     - unconvert
-    - errname
   settings:
     dupl: { threshold: 100 }
     nestif: { min-complexity: 5 }
@@ -62,6 +61,10 @@ linters:
       # unused does not count //go:wasmexport functions as used, so every export would read as dead.
       - path: cmd/tinkerwasm/main.go
         linters: [unused]
+      # tests read their own testdata by path and convert small test counts.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G304|G115"
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
