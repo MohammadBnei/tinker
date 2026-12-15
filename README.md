@@ -37,7 +37,7 @@ bun run typecheck
 bun run lint       # biome ci .
 bun run build
 golangci-lint run --new-from-merge-base=origin/main ./...   # .golangci.yml: only what a change introduces
-sh dev/ratchet.sh                                         # no Go function grows more complex than on main
+sh dev/ratchet.sh                                         # over a limit (cognitive 20, cyclomatic 15, 50 statements), nothing grows
 bunx fallow@3.58.0 audit --base origin/main               # TS dead code, duplication, complexity a change introduces
 ```
 

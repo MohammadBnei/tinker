@@ -1,17 +1,62 @@
 # The Go lint gate. CI runs it with --new-from-merge-base=origin/main: only findings a change introduces fail, so old
-# code stays as it is until someone touches it. Cognitive complexity is dev/ratchet.sh's (a per-function ratchet).
+# code stays as it is until someone touches it. Complexity and size (cognitive, cyclomatic, statements, package
+# average) are dev/ratchet.sh's, which also catches an old function that grows.
 # cmd/tinkerwasm builds only for js/wasm, so CI lints it in a second run with GOOS=js GOARCH=wasm.
 version: "2"
 linters:
   default: none
-  enable: [errcheck, ineffassign, staticcheck, unused, dupl, nestif, gocyclo, funlen]
+  # Bugs and agent slop, chosen by a full run on tinker and vos (2026-12-15). Left out as taste or noise: varnamelen,
+  # mnd, goconst, wrapcheck, err113, ireturn, inamedparam, revive, gochecknoglobals (ukubicheck's pkgstate owns
+  # package state in the apps).
+  enable:
+    - errcheck
+    - ineffassign
+    - staticcheck
+    - unused
+    - dupl
+    - nestif
+    - bodyclose
+    - errorlint
+    - nilerr
+    - nilnil
+    - nilnesserr
+    - noctx
+    - errchkjson
+    - forcetypeassert
+    - exhaustive
+    - gosec
+    - gocritic
+    - modernize
+    - intrange
+    - copyloopvar
+    - usestdlibvars
+    - perfsprint
+    - misspell
+    - predeclared
+    - wastedassign
+    - unparam
+    - dupword
+    - canonicalheader
+    - musttag
+    - durationcheck
+    - makezero
+    - sqlclosecheck
+    - rowserrcheck
+    - recvcheck
+    - contextcheck
+    - fatcontext
+    - sloglint
+    - nolintlint
+    - mirror
+    - bidichk
+    - asciicheck
+    - exptostd
+    - spancheck
+    - unconvert
+    - errname
   settings:
     dupl: { threshold: 100 }
     nestif: { min-complexity: 5 }
-    # Size and paths of a new function. Reported on the func line, so they catch new functions; growth of an old one
-    # is dev/ratchet.sh's (cognitive complexity).
-    gocyclo: { min-complexity: 15 }
-    funlen: { lines: 80, statements: 50, ignore-comments: true }
   exclusions:
     rules:
       # unused does not count //go:wasmexport functions as used, so every export would read as dead.
