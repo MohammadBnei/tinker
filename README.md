@@ -36,6 +36,9 @@ bun test
 bun run typecheck
 bun run lint       # biome ci .
 bun run build
+golangci-lint run --new-from-merge-base=origin/main ./...   # .golangci.yml: only what a change introduces
+sh dev/ratchet.sh                                         # no Go function grows more complex than on main
+bunx fallow@3.58.0 audit --base origin/main               # TS dead code, duplication, complexity a change introduces
 ```
 
 CI runs the same steps (`.github/workflows/ci.yml`, on `ubuntu-latest`). The 56 stories under `scenarios/` hold each

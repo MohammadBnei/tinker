@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # fallow audit diffs against origin/main
       # ponytail: tag pin; pin to a commit SHA once the repo is public and Renovate/Dependabot is on.
       # The k8s runner image has no bun, and oven-sh/setup-bun restores a cache (ADR-0089
       # amendment 2 forbids that here) and needs unzip: same as ukubi-ci's bun-checks,
@@ -34,6 +35,9 @@ jobs:
       - run: bun run lint
       - run: bun test
       - run: bun run build
+      # The TS quality gate: dead code, duplication and complexity that this change introduces (inherited findings are
+      # shown, not gated). Under a second; on a main push the merge base is HEAD, so it passes.
+      - run: bunx fallow@3.58.0 audit --base origin/main
       - name: "the page stays under 1,000,000 bytes (items.html and its js: a page budget)"
         run: |
           size=$(cat dist/*.html dist/*.js | wc -c)
@@ -55,6 +59,32 @@ jobs:
       - run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
       - run: go test ./...
+
+  # The Go quality gate: golangci-lint on what this change introduces (.golangci.yml), cmd/tinkerwasm again under
+  # js/wasm (its only build), and the per-function cognitive complexity ratchet (dev/ratchet.sh).
+  ratchet:
+    runs-on: k8s-ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # both gates diff against origin/main
+      # ponytail: tag pin, as setup-node above.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: install golangci-lint 2.16.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-amd64.tar.gz
+          echo "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  golangci-lint-2.16.0-linux-amd64.tar.gz" | sha256sum -c -
+          tar xzf golangci-lint-2.16.0-linux-amd64.tar.gz
+          echo "$RUNNER_TEMP/golangci-lint-2.16.0-linux-amd64" >> "$GITHUB_PATH"
+      - run: golangci-lint run --new-from-merge-base=origin/main ./...
+      - run: GOOS=js GOARCH=wasm golangci-lint run --new-from-merge-base=origin/main ./cmd/tinkerwasm/...
+      - run: sh dev/ratchet.sh origin/main
 
   # The tick core under TinyGo: rebuilds the committed assets/tinker.wasm (dev/wasm.sh) and fails if it differs or its gzip is
   # over budget. Pinned as ukubi-game's dev/wasm/build.sh pins it: TinyGo 0.44.0 on Go 1.27.4 (TinyGo compiles against its GOROOT's standard

@@ -1,0 +1,13 @@
+# The Go lint gate. CI runs it with --new-from-merge-base=origin/main: only findings a change introduces fail, so old
+# code stays as it is until someone touches it. Cognitive complexity is dev/ratchet.sh's (a per-function ratchet).
+# cmd/tinkerwasm builds only for js/wasm, so CI lints it in a second run with GOOS=js GOARCH=wasm.
+version: "2"
+linters:
+  default: none
+  enable: [errcheck, ineffassign, staticcheck, unused, dupl, nestif]
+  settings:
+    dupl: { threshold: 100 }
+    nestif: { min-complexity: 5 }
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
