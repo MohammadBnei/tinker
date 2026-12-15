@@ -1,6 +1,7 @@
 package present
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -113,8 +114,7 @@ func (f *facts) whyHead(subject string) (WhyStep, bool) {
 	st := WhyStep{Node: item.At, Key: key, Tick: item.Since,
 		Line: "#" + subject + " at " + item.At + " since " + itoa(item.Since)}
 	// the last departure of this subject (any version): the 'key' of a departed event
-	for i := len(f.log) - 1; i >= 0; i-- {
-		d := f.log[i]
+	for _, d := range slices.Backward(f.log) {
 		if d.T != "departed" || subjectOf(d.Key) != subject {
 			continue
 		}
@@ -221,12 +221,11 @@ func (f *facts) claimChain(entries []tick.Ref) []WhyStep {
 	seen := map[string]bool{}
 	var stack []tick.Ref
 	push := func(rs []tick.Ref) {
-		for i := len(rs) - 1; i >= 0; i-- {
-			stack = append(stack, rs[i])
+		for _, r := range slices.Backward(rs) {
+			stack = append(stack, r)
 		}
 	}
-	for i := len(entries) - 1; i >= 0; i-- {
-		e := entries[i]
+	for _, e := range slices.Backward(entries) {
 		e.Key = f.claimKey(e.Node, e.Key)
 		stack = append(stack, e)
 	}

@@ -63,7 +63,7 @@ func TestImportFence(t *testing.T) {
 	root := strings.TrimSpace(string(mod))
 	codec := map[string]bool{root + "/tick/v5json": true, root + "/tick/present/theme/themejson": true}
 	args := []string{"list", "-deps"}
-	for _, p := range strings.Fields(string(all)) {
+	for p := range strings.FieldsSeq(string(all)) {
 		if !codec[p] {
 			args = append(args, p)
 		}
@@ -73,7 +73,7 @@ func TestImportFence(t *testing.T) {
 		t.Fatalf("go list: %v", err)
 	}
 	ban := map[string]bool{"encoding/json": true, "reflect": true, "fmt": true, "regexp": true, "syscall/js": true}
-	for _, p := range strings.Fields(string(out)) {
+	for p := range strings.FieldsSeq(string(out)) {
 		if ban[p] {
 			t.Errorf("the tick packages depend on %s", p)
 		}

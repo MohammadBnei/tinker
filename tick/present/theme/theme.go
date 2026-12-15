@@ -5,6 +5,7 @@
 package theme
 
 import (
+	"slices"
 	"sort"
 
 	"git.bnei.dev/MohammadBnei/tinker/tick/present"
@@ -145,14 +146,7 @@ func Check(t Theme) []string {
 	return errs
 }
 
-func contains(s []string, v string) bool {
-	for _, x := range s {
-		if x == v {
-			return true
-		}
-	}
-	return false
-}
+func contains(s []string, v string) bool { return slices.Contains(s, v) }
 
 func keysOf[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))

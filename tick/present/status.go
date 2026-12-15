@@ -38,9 +38,9 @@ func (f *facts) statusOrder() []tick.Item {
 			return true, true
 		}
 		ms := marks[r.Node+"|"+r.Key]
-		for j := len(ms) - 1; j >= 0; j-- {
-			if ms[j].tick <= r.Tick {
-				return ms[j].ok, true
+		for _, m := range slices.Backward(ms) {
+			if m.tick <= r.Tick {
+				return m.ok, true
 			}
 		}
 		if id := idOf(r); memoed[id] {
@@ -107,12 +107,7 @@ func (f *facts) statusOrder() []tick.Item {
 		return ret
 	}
 	anyYours := func(rs []tick.Ref) bool {
-		for _, r := range rs {
-			if yours(r) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(rs, yours)
 	}
 	// A ref names a tick before its event's, so the marks it reads are all set when it is read.
 	for _, e := range f.log {
@@ -245,8 +240,8 @@ func (f *facts) statusText(label func(string) string) string {
 		if r, ok := revoked[i.Subject]; ok {
 			var what []string
 			for _, c := range r.Claims {
-				if at := strings.Index(c, "("); at >= 0 {
-					what = append(what, label(c[:at]))
+				if before, _, found := strings.Cut(c, "("); found {
+					what = append(what, label(before))
 				} else if len(c) > 0 {
 					what = append(what, label(c[:len(c)-1])) // slice(0, -1), as present.ts
 				} else {

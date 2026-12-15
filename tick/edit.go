@@ -2,6 +2,7 @@ package tick
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -25,9 +26,7 @@ func nextOrd(ords []map[string]string) int {
 
 func withOrd(attrs map[string]string, ord int) map[string]string {
 	a := make(map[string]string, len(attrs)+1)
-	for k, v := range attrs {
-		a[k] = v
-	}
+	maps.Copy(a, attrs)
 	a[AttrOrd] = strconv.Itoa(ord)
 	return a
 }

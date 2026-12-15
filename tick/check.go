@@ -127,9 +127,9 @@ func SubjectOK(s string) bool {
 // version too big for an int comes back as math.MaxInt, which names no item, as v5's float does.
 func ParseKey(s string) (subject string, version int, ok bool) {
 	subject = s
-	if i := strings.IndexByte(s, '@'); i >= 0 {
-		subject = s[:i]
-		v := s[i+1:]
+	if before, after, found := strings.Cut(s, "@"); found {
+		subject = before
+		v := after
 		if v == "" || v[0] == '0' {
 			return "", 0, false
 		}
@@ -290,7 +290,7 @@ func Check(g *graph.Graph) error {
 		switch e.Kind {
 		case EdgeFlow:
 			if w, ok := a[AttrWhen]; ok {
-				for _, t := range strings.Split(w, ",") {
+				for t := range strings.SplitSeq(w, ",") {
 					if n, ok := g.Node(strings.TrimPrefix(t, "!")); !ok || holds(n.Kind) {
 						f(CodeWhen, at, "when is a list of x or !x, x a When or a state Thing")
 						break
