@@ -326,14 +326,15 @@ func (f *facts) claimStep(r tick.Ref, n *tick.NodeInfo) WhyStep {
 	for i, l := range ins {
 		ref := tick.Ref{Node: l.A, Key: f.claimKey(l.A, r.Key), Tick: m}
 		text := tick.RefText(ref, m+1, r.Key)
-		if unlit(l) {
+		switch {
+		case unlit(l):
 			if l.Not {
 				on = append(on, text)
 			} else {
 				off = append(off, text)
 			}
 			missing = append(missing, Missing{Ref: ref, Not: l.Not})
-		} else if !anyUnlit && brief[i] < delay && brief[i] == shortest {
+		case !anyUnlit && brief[i] < delay && brief[i] == shortest:
 			h := min(shown[i], delay)
 			p := ""
 			if l.Not {
@@ -341,7 +342,7 @@ func (f *facts) claimStep(r tick.Ref, n *tick.NodeInfo) WhyStep {
 			}
 			short = append(short, p+text+" held "+itoa(h)+" of "+itoa(delay))
 			missing = append(missing, Missing{Ref: ref, Not: l.Not, Short: true, Held: h, Delay: delay})
-		} else {
+		default:
 			continue
 		}
 		by = append(by, ref)

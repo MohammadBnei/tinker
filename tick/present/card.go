@@ -243,15 +243,16 @@ func WhyCard(g *graph.Graph, m tick.Marking, log []tick.Event, what Entry, words
 		case st.Never:
 			var parts []string
 			for _, mi := range st.Missing {
-				if mi.Short {
+				switch {
+				case mi.Short:
 					off := " held"
 					if mi.Not {
 						off = " off"
 					}
 					parts = append(parts, name(mi.Ref.Node)+off+" only "+itoa(mi.Held)+" of "+itoa(mi.Delay)+" ticks")
-				} else if mi.Not {
+				case mi.Not:
 					parts = append(parts, name(mi.Ref.Node)+whose(mi.Ref.Key)+" is on")
-				} else {
+				default:
 					parts = append(parts, name(mi.Ref.Node)+whose(mi.Ref.Key)+" is off")
 				}
 			}

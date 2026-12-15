@@ -145,19 +145,21 @@ func (f *facts) settled(key string, back []tick.Term) map[string]bool {
 					lits++
 				}
 			}
-			if pinned, ok := pin[n.ID]; ok {
+			pinned, ok := pin[n.ID]
+			switch {
+			case ok:
 				if pinned {
 					next[n.ID] = true
 				}
-			} else if n.Kind == tick.KindAny || n.Kind == tick.KindAll || (n.Kind == tick.KindWait && len(pin) > 0) {
+			case n.Kind == tick.KindAny || n.Kind == tick.KindAll || (n.Kind == tick.KindWait && len(pin) > 0):
 				if len(ins) > 0 && lits >= f.w.NeedOf(n) {
 					next[n.ID] = true
 				}
-			} else if n.Kind == tick.KindState {
+			case n.Kind == tick.KindState:
 				if on[n.ID] || lits > 0 {
 					next[n.ID] = true
 				}
-			} else if on[n.ID] {
+			case on[n.ID]:
 				next[n.ID] = true
 			}
 		}
