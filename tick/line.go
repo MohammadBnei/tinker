@@ -1,6 +1,9 @@
 package tick
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // RefText is a ref as an event line prints it: node, (key) when not the claim's, @tick when not t-1; or "ended".
 func RefText(r Ref, tick int, key string) string {
@@ -47,13 +50,12 @@ func EventLine(e Event) string {
 		} else {
 			s += " off"
 		}
+		refs := make([]string, len(e.Refs))
 		for i, r := range e.Refs {
-			if i == 0 {
-				s += " by "
-			} else {
-				s += ", "
-			}
-			s += RefText(r, e.Tick, e.Key)
+			refs[i] = RefText(r, e.Tick, e.Key)
+		}
+		if len(refs) > 0 {
+			s += " by " + strings.Join(refs, ", ")
 		}
 		return s
 	case "departed":
@@ -63,13 +65,7 @@ func EventLine(e Event) string {
 		if len(e.Claims) == 0 {
 			return s + "no claims"
 		}
-		for i, c := range e.Claims {
-			if i > 0 {
-				s += ", "
-			}
-			s += c
-		}
-		return s
+		return s + strings.Join(e.Claims, ", ")
 	}
 	return t + e.T
 }
