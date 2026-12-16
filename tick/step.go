@@ -2,9 +2,6 @@ package tick
 
 import (
 	"cmp"
-	"maps"
-	"slices"
-	"strconv"
 	"strings"
 
 	"git.bnei.dev/MohammadBnei/tinker/graph"
@@ -78,44 +75,5 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 
 	// 5. Revoke (R12): one event per subject whose version rose, by subject. It lists the claims the old key still
 	// holds after Derive (node order, buttons left out), and they all drop. A world claim is never touched.
-	subjects := slices.Sorted(maps.Keys(s.arb.raised))
-	gone := map[string]bool{}
-	for _, subject := range subjects {
-		old := subject + "@" + strconv.Itoa(s.arb.raised[subject])
-		gone[old] = true
-		held := []string{}
-		for _, c := range s.claims {
-			if n := s.w.Node(c.Node); c.Key == old && !kinds[n.Kind].momentary {
-				held = append(held, c.Node+"("+old+")")
-			}
-		}
-		s.events = append(s.events, Event{T: "revoked", Tick: s.t, Subject: subject, Version: s.arb.raised[subject], Claims: held})
-	}
-	kept := []Claim{}
-	now := map[string]bool{}
-	for _, c := range s.claims {
-		if !gone[c.Key] {
-			kept = append(kept, c)
-			now[c.Node+"|"+c.Key] = true
-		}
-	}
-	// R8: a world fact read by a wait through a not keeps the tick it fell, until it holds again.
-	for _, l := range s.w.Links {
-		if l.Kind != EdgeCause || !l.Not || s.w.Node(l.B).Kind != KindWait {
-			continue
-		}
-		if now[l.A+"|"] {
-			delete(s.mem, "off/"+l.A)
-		} else if _, ok := s.before[l.A+"|"]; ok {
-			s.mem["off/"+l.A] = s.t
-		}
-	}
-	fellNow := []string{}
-	for _, c := range m.Claims {
-		if k := c.Node + "|" + c.Key; !now[k] && !slices.Contains(fellNow, k) {
-			fellNow = append(fellNow, k)
-		}
-	}
-	return Marking{Tick: s.t, Seq: m.Seq + len(s.events), TickSeconds: m.TickSeconds,
-		Items: s.items, Claims: kept, Fell: fellNow, Mem: s.mem}, s.events
+	return s.end()
 }
