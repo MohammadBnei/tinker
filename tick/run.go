@@ -12,7 +12,7 @@ import (
 // ended in Arrive (a key that ends at t drops its claims at t).
 type inputs struct {
 	presses  map[string]string   // "button|key" -> the actor whose press was granted (first in wish order)
-	switches map[string]switchIn // state -> the owner's switch, when it differs from t-1
+	switches map[string]switchIn // state -> the owner's switch, when it differs from t-1 (the last differing in wish order is credited)
 	ended    map[string]bool     // keys that ended in Arrive
 }
 
@@ -20,6 +20,13 @@ type inputs struct {
 type switchIn struct {
 	on    bool
 	actor string
+}
+
+// arbiter is the only within-tick state the machines compete for, settled in the log's order.
+type arbiter struct {
+	room   map[string]int  // capped node -> room left (R9); filled at the start of route, from items after Arrive
+	risen  map[string]bool // one rise per subject per tick, from any source
+	raised map[string]int  // subject -> version before its first raise (R12 revokes it)
 }
 
 // tickRun is one Step: the read-only past (m), the world and its scope, this tick's inputs, and what the machines
@@ -32,8 +39,7 @@ type tickRun struct {
 	allow  Allow
 	items  []Item
 	events []Event
-	risen  map[string]bool
-	raised map[string]int
+	arb    arbiter
 	in     inputs
 	claims []Claim
 	mem    map[string]int
@@ -48,9 +54,10 @@ func begin(g *graph.Graph, m Marking, allow Allow) *tickRun {
 	w := Index(g)
 	s := &tickRun{
 		w: w, m: m, t: m.Tick + 1, scope: w.ScopeOf(), allow: allow,
-		items: slices.Clone(m.Items), risen: map[string]bool{}, raised: map[string]int{},
-		in:  inputs{presses: map[string]string{}, switches: map[string]switchIn{}, ended: map[string]bool{}},
-		mem: map[string]int{}, before: map[string]Claim{}, fell: map[string]bool{},
+		items: slices.Clone(m.Items),
+		arb:   arbiter{room: map[string]int{}, risen: map[string]bool{}, raised: map[string]int{}},
+		in:    inputs{presses: map[string]string{}, switches: map[string]switchIn{}, ended: map[string]bool{}},
+		mem:   map[string]int{}, before: map[string]Claim{}, fell: map[string]bool{},
 	}
 	maps.Copy(s.mem, m.Mem)
 	for _, f := range m.Fell {
@@ -81,8 +88,8 @@ func (s *tickRun) actor(id string) Ref { return Ref{Node: id, Tick: s.t - 1} }
 
 // raise bumps an item's version, remembering the version it first rose from (Revoke reads it).
 func (s *tickRun) raise(it *Item) {
-	if _, ok := s.raised[it.Subject]; !ok {
-		s.raised[it.Subject] = it.Version
+	if _, ok := s.arb.raised[it.Subject]; !ok {
+		s.arb.raised[it.Subject] = it.Version
 	}
 	it.Version++
 }
@@ -90,7 +97,7 @@ func (s *tickRun) raise(it *Item) {
 // rise at a source (R10): a subject with no item spawns at version 1; one with an item is pushed: its next version
 // comes back to the source and its ending is cleared (from never changes).
 func (s *tickRun) rise(source, subject string, by Ref) {
-	s.risen[subject] = true
+	s.arb.risen[subject] = true
 	ix := slices.IndexFunc(s.items, func(i Item) bool { return i.Subject == subject })
 	again := ix >= 0 && s.items[ix].Ending != ""
 	if ix < 0 {
@@ -135,7 +142,7 @@ func (s *tickRun) causeRises() {
 		}
 		for _, l := range s.w.CauseIn(n.ID) {
 			if Rose(s.m, l.A, "") {
-				if !s.risen[n.Subject] {
+				if !s.arb.risen[n.Subject] {
 					s.rise(n.ID, n.Subject, Ref{Node: l.A, Tick: s.t - 1})
 				}
 				break

@@ -75,10 +75,9 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 
 	// 4. Route: parked items in (since, key) order take their first open out-flow, in link order (R11). Terms
 	// read t-1; room is counted once, here, and each departure takes one room in its target at once (R9).
-	room := map[string]int{}
 	for _, n := range s.w.Nodes {
 		if n.HasCap {
-			room[n.ID] = n.Capacity - s.w.occupancy(s.items, n.ID)
+			s.arb.room[n.ID] = n.Capacity - s.w.occupancy(s.items, n.ID)
 		}
 	}
 	type way struct {
@@ -101,7 +100,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 		var open []option
 		for _, l := range s.w.WaysOut(*item) {
 			wy := way{link: l, room: math.MaxInt}
-			if r, ok := room[l.B]; ok {
+			if r, ok := s.arb.room[l.B]; ok {
 				wy.room = r
 			}
 			for _, r := range Terms(l) {
@@ -133,8 +132,8 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 		if out.Bump {
 			s.raise(item)
 		}
-		if r, ok := room[out.B]; ok {
-			room[out.B] = r - 1
+		if r, ok := s.arb.room[out.B]; ok {
+			s.arb.room[out.B] = r - 1
 		}
 		item.At, item.Since, item.Arrive, item.WaitUntil = out.ID, s.t, s.t+1, 0
 		s.events = append(s.events, Event{T: "departed", Tick: s.t, Key: KeyOf(*item), Link: out.ID, Arrive: s.t + 1,
@@ -143,10 +142,10 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 
 	// 5. Revoke (R12): one event per subject whose version rose, by subject. It lists the claims the old key still
 	// holds after Derive (node order, buttons left out), and they all drop. A world claim is never touched.
-	subjects := slices.Sorted(maps.Keys(s.raised))
+	subjects := slices.Sorted(maps.Keys(s.arb.raised))
 	gone := map[string]bool{}
 	for _, subject := range subjects {
-		old := subject + "@" + strconv.Itoa(s.raised[subject])
+		old := subject + "@" + strconv.Itoa(s.arb.raised[subject])
 		gone[old] = true
 		held := []string{}
 		for _, c := range s.claims {
@@ -154,7 +153,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 				held = append(held, c.Node+"("+old+")")
 			}
 		}
-		s.events = append(s.events, Event{T: "revoked", Tick: s.t, Subject: subject, Version: s.raised[subject], Claims: held})
+		s.events = append(s.events, Event{T: "revoked", Tick: s.t, Subject: subject, Version: s.arb.raised[subject], Claims: held})
 	}
 	kept := []Claim{}
 	now := map[string]bool{}

@@ -160,7 +160,7 @@ func gateSubjectNamed(s *tickRun, a *attempt) string {
 
 // gateNotRisen refuses a source press whose subject already rose this tick, from any source.
 func gateNotRisen(s *tickRun, a *attempt) string {
-	if s.risen[a.key] {
+	if s.arb.risen[a.key] {
 		return "#" + a.key + " already rose this tick"
 	}
 	return ""
