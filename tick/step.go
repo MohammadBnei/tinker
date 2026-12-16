@@ -3,7 +3,6 @@ package tick
 import (
 	"cmp"
 	"maps"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,70 +74,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 
 	// 4. Route: parked items in (since, key) order take their first open out-flow, in link order (R11). Terms
 	// read t-1; room is counted once, here, and each departure takes one room in its target at once (R9).
-	for _, n := range s.w.Nodes {
-		if n.HasCap {
-			s.arb.room[n.ID] = n.Capacity - s.w.occupancy(s.items, n.ID)
-		}
-	}
-	type way struct {
-		link   *LinkInfo
-		room   int
-		closed []string
-	}
-	for _, ix := range s.w.parked(s.items) {
-		item := &s.items[ix]
-		if item.WaitUntil > s.t {
-			continue
-		}
-		// A queue releases its head only (FIFO): the first item in try order still parked there.
-		if n := s.w.Node(item.At); n != nil && kinds[n.Kind].fifo && s.w.head(s.items, item.At) != ix {
-			continue
-		}
-		key := KeyOf(*item)
-		// Each way out with its closed terms and its target's room; the place's rule picks among the open ones.
-		var ways []way
-		var open []option
-		for _, l := range s.w.WaysOut(*item) {
-			wy := way{link: l, room: math.MaxInt}
-			if r, ok := s.arb.room[l.B]; ok {
-				wy.room = r
-			}
-			for _, r := range Terms(l) {
-				if _, held := Holding(m, r.Node, key); held == r.Not {
-					if r.Not {
-						wy.closed = append(wy.closed, "!"+r.Node)
-					} else {
-						wy.closed = append(wy.closed, r.Node)
-					}
-				}
-			}
-			ways = append(ways, wy)
-			if len(wy.closed) == 0 && wy.room > 0 {
-				open = append(open, option{l, wy.room})
-			}
-		}
-		if len(open) == 0 {
-			continue
-		}
-		out := pick(s.w.Node(item.At).Route, open).link
-		// past: the closed terms of the ways before the one taken, in link order.
-		past := []string{}
-		for _, wy := range ways {
-			if wy.link == out {
-				break
-			}
-			past = append(past, wy.closed...)
-		}
-		if out.Bump {
-			s.raise(item)
-		}
-		if r, ok := s.arb.room[out.B]; ok {
-			s.arb.room[out.B] = r - 1
-		}
-		item.At, item.Since, item.Arrive, item.WaitUntil = out.ID, s.t, s.t+1, 0
-		s.events = append(s.events, Event{T: "departed", Tick: s.t, Key: KeyOf(*item), Link: out.ID, Arrive: s.t + 1,
-			Via: nonNil(slices.Clone(out.When)), Past: past})
-	}
+	s.route()
 
 	// 5. Revoke (R12): one event per subject whose version rose, by subject. It lists the claims the old key still
 	// holds after Derive (node order, buttons left out), and they all drop. A world claim is never touched.
