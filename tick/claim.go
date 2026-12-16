@@ -75,10 +75,6 @@ func claimStep(c cell, k kind) {
 		s.claims = append(s.claims, Claim{Node: c.n.ID, Key: c.key, Since: since})
 	}
 	if on != c.held {
-		// A button's own off and a clock carry no by.
-		if c.n.Kind == KindClock || (c.n.Kind == KindButton && !on) {
-			by = nil
-		}
 		s.events = append(s.events, Event{T: "claim", Tick: s.t, Node: c.n.ID, Key: c.key, On: on, Refs: nonNil(by)})
 	}
 }
