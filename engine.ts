@@ -270,6 +270,8 @@ export interface Engine {
   /** One tick on the wishes; this tick's events. */
   step(wishes: readonly Wish[]): WorldEvent[];
   world(): WorldShape;
+  /** Every event since load or reset, one text line each (Go tick.EventLine: the lines a story file holds). */
+  lines(): string[];
   /** The theme's words (id or state name or "gloss/<id>" -> text), set once. */
   words(words: Readonly<Record<string, string>>): void;
   view(focus?: string): View;
@@ -287,6 +289,7 @@ interface Exports {
   load(): number;
   step(): number;
   world(): number;
+  lines(): number;
   words(): number;
   view(): number;
   why(): number;
@@ -370,7 +373,10 @@ function start(ex: Exports): Engine {
   ex._initialize();
   let dead = false;
   // one job: In filled, the export run, Out copied before anything can grow the memory (a grown memory detaches views)
-  const call = (job: 'load' | 'step' | 'world' | 'words' | 'view' | 'why' | 'reset', input?: Uint8Array): string => {
+  const call = (
+    job: 'load' | 'step' | 'world' | 'lines' | 'words' | 'view' | 'why' | 'reset',
+    input?: Uint8Array,
+  ): string => {
     if (dead) throw new Error('tinker engine is dead after a panic');
     const bytes = input ?? new Uint8Array(0);
     const at = ex.in(bytes.length); // in() may grow the memory, so the view is taken after it (a grown memory detaches the old buffer)
@@ -387,6 +393,7 @@ function start(ex: Exports): Engine {
     load: (world) => json('load', world),
     step: (wishes) => json('step', wishes),
     world: () => json('world'),
+    lines: () => json('lines'),
     words: (words) => void call('words', wire(words)),
     view: (focus = '') => JSON.parse(call('view', enc.encode(focus))),
     why: (entry) => json('why', entry),

@@ -153,6 +153,25 @@ func TestStepAndRefusals(t *testing.T) {
 	}
 }
 
+func TestLines(t *testing.T) {
+	b := &bridge{}
+	if code, out := do(b, b.lines, nil); code != 1 || out != "no world loaded" {
+		t.Fatalf("no world: %d %s", code, out)
+	}
+	src, _ := os.ReadFile("../../presets/one-item.json")
+	do(b, b.load, fromJSON(t, string(src)))
+	if code, out := do(b, b.step, fromJSON(t, `[{"target":"src","actor":"you"}]`)); code != 0 {
+		t.Fatalf("press: %d %s", code, out)
+	}
+	if code, out := do(b, b.lines, nil); code != 0 || !strings.HasPrefix(out, `["1 `) {
+		t.Fatalf("lines: %d %s", code, out)
+	}
+	do(b, b.reset, nil)
+	if code, out := do(b, b.lines, nil); code != 0 || out != "[]" {
+		t.Fatalf("lines after reset: %d %s", code, out)
+	}
+}
+
 func TestStepSwitch(t *testing.T) {
 	b := &bridge{}
 	src, _ := os.ReadFile("../../presets/ladder-7.json")

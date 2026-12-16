@@ -72,6 +72,23 @@ describe('the wasm bridge', () => {
   });
 });
 
+describe('the event lines through the engine', () => {
+  test('a story replays as the lines its file holds', () => {
+    const story = JSON.parse(readFileSync(join(import.meta.dir, 'scenarios', 'deploy', '02-push.json'), 'utf8'));
+    const e = engineFrom(bytes);
+    e.load(JSON.parse(readFileSync(join(dir, 'deploy.json'), 'utf8')));
+    for (let t = 0; t < story.ticks; t++) {
+      const presses = story.presses
+        .filter((p: { at: number }) => p.at === t)
+        .map(({ at: _at, ...w }: { at: number }) => w);
+      e.step(presses);
+    }
+    expect(e.lines()).toEqual(story.events);
+    e.reset();
+    expect(e.lines()).toEqual([]);
+  });
+});
+
 describe('the ladder through the engine', () => {
   const sdir = join(import.meta.dir, 'scenarios', 'ladder');
   const stories = readdirSync(sdir)

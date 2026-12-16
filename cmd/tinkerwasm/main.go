@@ -29,6 +29,9 @@ func load() int32 { return h.call(h.load) }
 //go:wasmexport step
 func step() int32 { return h.call(h.step) }
 
+//go:wasmexport lines
+func lines() int32 { return h.call(h.lines) }
+
 //go:wasmexport world
 func world() int32 { return h.call(h.world) }
 

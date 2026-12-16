@@ -133,6 +133,22 @@ func (b *bridge) step() ([]byte, error) {
 	return tick.ExportEvents(es), nil
 }
 
+// lines is the log as text lines: one tick.EventLine per event, in order (the lines a story file holds).
+func (b *bridge) lines() ([]byte, error) {
+	if b.g == nil {
+		return nil, errNoWorld
+	}
+	out := make([]byte, 0, 1+len(b.log)*32)
+	out = append(out, '[')
+	for i, e := range b.log {
+		if i > 0 {
+			out = append(out, ',')
+		}
+		out = graph.AppendString(out, tick.EventLine(e))
+	}
+	return append(out, ']'), nil
+}
+
 // field reads o[k] as a T; an absent key is T's zero, a key of another type is refused (never read as zero).
 func field[T any](o map[string]any, k string) (T, error) {
 	var zero T
