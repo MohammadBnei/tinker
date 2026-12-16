@@ -57,23 +57,19 @@ type Allow func(w Wish) string
 func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Event) {
 	s := begin(g, m, allow)
 
-	// 1. Ingest: wishes in (target, key, actor) order, each checked against m. A wish that passes its gates becomes
-	// a press, a switch or a rise.
+	// 1. Ingest: each wish in (target, key, actor) order becomes a press, a switch or a rise, or a refusal.
 	s.ingest(wishes)
 	s.causeRises()
 
-	// 2. Arrive: items due at t land, in key order; a delay place sets their timer, an outcome ends them.
+	// 2. Arrive: items due at t land, in key order; a delay sets their timer, an outcome ends them.
 	s.arrive()
 
 	// 3. Derive: the claims of t for "" and every key live at the start of the step, from the claims of t-1.
-	// A key that ended in Arrive drops its claims by ended and is derived no more.
 	s.claim()
 
-	// 4. Route: parked items in (since, key) order take their first open out-flow, in link order (R11). Terms
-	// read t-1; room is counted once, here, and each departure takes one room in its target at once (R9).
+	// 4. Route: parked items in (since, key) order take their first open out-flow, in link order (R11).
 	s.route()
 
-	// 5. Revoke (R12): one event per subject whose version rose, by subject. It lists the claims the old key still
-	// holds after Derive (node order, buttons left out), and they all drop. A world claim is never touched.
+	// 5. Revoke (R12): every subject whose version rose drops its old key's claims, in subject order.
 	return s.end()
 }

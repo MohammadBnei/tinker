@@ -30,7 +30,7 @@ type arbiter struct {
 }
 
 // tickRun is one Step: the read-only past (m), the world and its scope, this tick's inputs, and what the machines
-// produce. Route and Revoke still run inline over these fields; the rest of Step is a method.
+// produce.
 type tickRun struct {
 	w      *World
 	m      Marking
