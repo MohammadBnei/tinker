@@ -43,7 +43,7 @@ func (s *tickRun) ingest(wishes []Wish) {
 		a := &attempt{wish: wish}
 		reason := walkGates(s, a)
 		if reason == "" {
-			s.apply(a)
+			kinds[a.target.Kind].effect(s, a)
 			continue
 		}
 		s.events = append(s.events, Event{T: "refused", Tick: s.t, Wish: wish, Reason: reason})
@@ -65,21 +65,23 @@ func walkGates(s *tickRun, a *attempt) string {
 	return ""
 }
 
-// apply gives a wish that passed its gates its effect, by the target's kind: a state's switch, a source's rise, a
-// button's press. A world button has one claim (no key), an item button one per key.
-func (s *tickRun) apply(a *attempt) {
-	switch a.target.Kind {
-	case KindState:
-		on := slices.ContainsFunc(s.m.Claims, func(c Claim) bool { return c.Node == a.target.ID && c.Key == "" })
-		if on != *a.wish.Set {
-			s.in.switches[a.target.ID] = switchIn{on: *a.wish.Set, actor: a.wish.Actor}
-		}
-	case KindSource:
-		s.rise(a.target.ID, a.key, s.actor(a.wish.Actor))
-	case KindButton:
-		if _, ok := s.in.presses[a.target.ID+"|"+a.key]; !ok {
-			s.in.presses[a.target.ID+"|"+a.key] = a.wish.Actor
-		}
+// effectSwitch is a state's switch: an input when it differs from t-1. A world state has one claim (no key).
+func effectSwitch(s *tickRun, a *attempt) {
+	on := slices.ContainsFunc(s.m.Claims, func(c Claim) bool { return c.Node == a.target.ID && c.Key == "" })
+	if on != *a.wish.Set {
+		s.in.switches[a.target.ID] = switchIn{on: *a.wish.Set, actor: a.wish.Actor}
+	}
+}
+
+// effectRise is a source's rise, by the actor's wish.
+func effectRise(s *tickRun, a *attempt) {
+	s.rise(a.target.ID, a.key, s.actor(a.wish.Actor))
+}
+
+// effectPress is a button's press. A world button has one claim (no key), an item button one per key.
+func effectPress(s *tickRun, a *attempt) {
+	if _, ok := s.in.presses[a.target.ID+"|"+a.key]; !ok {
+		s.in.presses[a.target.ID+"|"+a.key] = a.wish.Actor
 	}
 }
 

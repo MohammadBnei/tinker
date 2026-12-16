@@ -91,7 +91,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 			continue
 		}
 		// A queue releases its head only (FIFO): the first item in try order still parked there.
-		if n := s.w.Node(item.At); n != nil && n.Kind == KindQueue && s.w.head(s.items, item.At) != ix {
+		if n := s.w.Node(item.At); n != nil && kinds[n.Kind].fifo && s.w.head(s.items, item.At) != ix {
 			continue
 		}
 		key := KeyOf(*item)
@@ -149,7 +149,7 @@ func Step(g *graph.Graph, m Marking, wishes []Wish, allow Allow) (Marking, []Eve
 		gone[old] = true
 		held := []string{}
 		for _, c := range s.claims {
-			if n := s.w.Node(c.Node); c.Key == old && n.Kind != KindButton {
+			if n := s.w.Node(c.Node); c.Key == old && !kinds[n.Kind].momentary {
 				held = append(held, c.Node+"("+old+")")
 			}
 		}

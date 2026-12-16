@@ -16,24 +16,26 @@ type cell struct {
 }
 
 // kind is one node kind as data: how its claim moves, and which form of wish reaches it past gateTarget. A new kind
-// is one row here; Step never asks which kind a node is. Read kinds only from ingest and claim (a row's function
-// that reads kinds is an initialization cycle).
+// is one row here; Step never asks which kind a node is. Read kinds only from ingest, claim, route and revoke.
 type kind struct {
-	next  func(c cell) (on bool, by []Ref) // nil: holds no claim
-	gates []gate                           // after commonGates; nil: no wish reaches it past gateTarget
+	next      func(c cell) (on bool, by []Ref) // nil: holds no claim
+	gates     []gate                           // after commonGates; nil: no wish reaches it past gateTarget
+	effect    func(s *tickRun, a *attempt)     // what a wish that passed its gates does; nil for kinds no wish reaches
+	momentary bool                             // its claims are not listed in a revocation (button)
+	fifo      bool                             // releases its head only (queue)
 }
 
 var kinds = map[string]kind{
-	KindButton: {next: nextButton, gates: buttonGates},
+	KindButton: {next: nextButton, gates: buttonGates, effect: effectPress, momentary: true},
 	KindClock:  {next: nextClock},
-	KindState:  {next: nextLatch, gates: switchGates},
+	KindState:  {next: nextLatch, gates: switchGates, effect: effectSwitch},
 	KindAny:    {next: nextGate},
 	KindAll:    {next: nextGate},
 	KindWait:   {next: nextWait},
 	KindCount:  {next: nextCount},
-	KindSource: {gates: sourceGates},
+	KindSource: {gates: sourceGates, effect: effectRise},
 	KindThing:  {},
-	KindQueue:  {},
+	KindQueue:  {fifo: true},
 }
 
 // claim runs one machine per told node and key live in m (t-1), node then key: an ended key resets, else next decides.
