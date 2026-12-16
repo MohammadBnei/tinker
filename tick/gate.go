@@ -65,8 +65,12 @@ func walkGates(s *tickRun, a *attempt) string {
 	return ""
 }
 
-// effectSwitch is a state's switch: an input when it differs from t-1. A world state has one claim (no key).
+// effectSwitch is a state's switch: an input when it differs from t-1, the first differing in wish order. A world
+// state has one claim (no key).
 func effectSwitch(s *tickRun, a *attempt) {
+	if _, ok := s.in.switches[a.target.ID]; ok {
+		return
+	}
 	on := slices.ContainsFunc(s.m.Claims, func(c Claim) bool { return c.Node == a.target.ID && c.Key == "" })
 	if on != *a.wish.Set {
 		s.in.switches[a.target.ID] = switchIn{on: *a.wish.Set, actor: a.wish.Actor}

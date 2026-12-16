@@ -525,7 +525,7 @@ func TestOrdIsNumeric(t *testing.T) {
 }
 
 // Everyone switches: a non-owner's switch takes and is logged by its actor; the allow hook runs first, before the
-// engine's own rules, and its refusal is logged like any other; of the switches that change the state, the last in actor order wins.
+// engine's own rules, and its refusal is logged like any other; of the switches that change the state, the first in wish order wins.
 func TestAnyActorSwitchesAndAllowHook(t *testing.T) {
 	g := build(t, []graph.Node{N(KindState, "x"), N(KindAny, "g")}, []graph.Edge{E(EdgeCause, "x", "g")})
 	sw := func(target, actor string, set bool) Wish { return Wish{Target: target, Actor: actor, Set: bp(set)} }
@@ -540,9 +540,9 @@ func TestAnyActorSwitchesAndAllowHook(t *testing.T) {
 	// a switch back to the old value changes nothing: a:on then b:off from off leaves a's switch
 	_, evs := Step(g, start(g), []Wish{sw("x", "a", true), sw("x", "b", false)}, nil)
 	eq(t, lines(evs), []string{"1 x on by a"})
-	// of the switches that change the state, the last in actor order wins
+	// of the switches that change the state, the first in wish order wins
 	_, evs = Step(g, start(g), []Wish{sw("x", "b", true), sw("x", "a", false), sw("x", "c", true)}, nil)
-	eq(t, lines(evs), []string{"1 x on by c"})
+	eq(t, lines(evs), []string{"1 x on by b"})
 	// allow runs first: it refuses what the engine would also refuse, with its own reason
 	deny := func(w Wish) string {
 		if w.Actor != Owner {

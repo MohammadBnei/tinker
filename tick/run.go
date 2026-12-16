@@ -12,7 +12,7 @@ import (
 // ended in Arrive (a key that ends at t drops its claims at t).
 type inputs struct {
 	presses  map[string]string   // "button|key" -> the actor whose press was granted (first in wish order)
-	switches map[string]switchIn // state -> the owner's switch, when it differs from t-1 (the last differing in wish order is credited)
+	switches map[string]switchIn // state -> the owner's switch, when it differs from t-1 (the first differing in wish order is credited, as for presses)
 	ended    map[string]bool     // keys that ended in Arrive
 }
 
