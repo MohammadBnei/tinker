@@ -95,7 +95,7 @@ func nextClock(c cell) (bool, []Ref) {
 	return c.n.Period != 0 && c.s.t%c.n.Period == c.n.Phase, nil
 }
 
-// nextLatch: R4a. The owner's switch wins; else a claim held at t-1 latches; else a set input held.
+// nextLatch: R4a. The owner's switch wins; else a claim held at t-1 latches; else a set input reads lit.
 func nextLatch(c cell) (bool, []Ref) {
 	if sw, ok := c.s.in.switches[c.n.ID]; ok {
 		return sw.on, []Ref{c.s.actor(sw.actor)}
@@ -105,7 +105,7 @@ func nextLatch(c cell) (bool, []Ref) {
 	}
 	var by []Ref
 	for _, l := range c.ins {
-		if _, ok := Holding(c.s.m, l.A, c.key); ok {
+		if Lit(c.s.m, l, c.key) {
 			by = append(by, c.s.ref(l.A, c.key, c.s.t-1))
 		}
 	}
